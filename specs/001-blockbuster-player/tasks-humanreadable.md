@@ -56,7 +56,7 @@ Progress: 4 / 36
 
 ## Step 8: Desktop integration (0 / 5)
 
-- [ ] **T-27** App icon and entry; shows up in "Open With" ([details](tasks.md#t-27))
+- [x] **T-27** App icon and entry; shows up in "Open With" ([details](tasks.md#t-27))
 - [x] **T-28** Open files from everywhere, one running window ([details](tasks.md#t-28))
 - [x] **T-29** Screen stays awake during playback ([details](tasks.md#t-29))
 - [x] **T-30** GNOME media controls and keyboard media keys ([details](tasks.md#t-30))

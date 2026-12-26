@@ -54,7 +54,7 @@ Status: Draft
 
 ## Step 8: Desktop integration
 
-- [ ] <a id="t-27"></a>**T-27** Desktop file with MIME types, icons, AppStream metainfo (author) ([FR-9](spec.md#fr-9-desktop-integration), [AC-9.1](spec.md#ac-9-1)). Note: the scalable and symbolic icons (popcorn bucket, chosen by the user), a desktop file without MimeType and the debug icon search path already exist (data/); remaining: MimeType, AppStream metainfo, install rules, window-icon check on a real desktop **Progress:** desktop file, metainfo and install script approved; window icon on a real desktop and.
+- [x] <a id="t-27"></a>**T-27** Desktop file with MIME types, icons, AppStream metainfo (author) ([FR-9](spec.md#fr-9-desktop-integration), [AC-9.1](spec.md#ac-9-1)). Note: the scalable and symbolic icons (popcorn bucket, chosen by the user), a desktop file without MimeType and the debug icon search path already exist (data/); remaining: MimeType, AppStream metainfo, install rules, window-icon check on a real desktop **Progress:** desktop file, metainfo and install script approved; window icon on a real desktop and.
 - [x] <a id="t-28"></a>**T-28** `HANDLES_OPEN`: command line args, Open dialog, drag and drop, second start hands files to running window ([FR-9](spec.md#fr-9-desktop-integration), [AC-9.2](spec.md#ac-9-2), [AC-9.3](spec.md#ac-9-3))
 - [x] <a id="t-29"></a>**T-29** Idle inhibit while playing ([FR-9](spec.md#fr-9-desktop-integration), [AC-9.4](spec.md#ac-9-4))
 - [x] <a id="t-30"></a>**T-30** MPRIS and media keys ([FR-9](spec.md#fr-9-desktop-integration), [AC-9.5](spec.md#ac-9-5))
