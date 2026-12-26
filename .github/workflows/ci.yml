@@ -1,0 +1,72 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  RUST_CODE_ANALYSIS_VERSION: '0.0.25'
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    # Minimum versions needed: GTK 4.24, libadwaita 1.10, mpv 2.5 (Fedora 45 ships them).
+    container: fedora:45
+    steps:
+      - name: Install system packages
+        run: >-
+          dnf install -y
+          rustup gcc gcc-c++ clang pkgconf-pkg-config
+          gtk4-devel libadwaita-devel mpv-devel
+          git python3 tar ffmpeg-free
+
+      - name: Check out
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      # The checkout is owned by another user than the container user; git describe (build.rs) needs this.
+      - name: Mark workspace as safe for git
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+      - name: Install Rust
+        run: |
+          rustup-init -y --profile minimal --default-toolchain stable -c clippy -c rustfmt
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+
+      - name: Cache cargo registry and target
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: cargo-${{ runner.os }}-fedora45-${{ hashFiles('Cargo.lock') }}-${{ github.run_id }}
+          restore-keys: |
+            cargo-${{ runner.os }}-fedora45-${{ hashFiles('Cargo.lock') }}-
+
+      - name: Cache rust-code-analysis-cli
+        id: rca-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cargo/bin/rust-code-analysis-cli
+          key: rust-code-analysis-cli-${{ env.RUST_CODE_ANALYSIS_VERSION }}
+
+      - name: Install rust-code-analysis-cli
+        if: steps.rca-cache.outputs.cache-hit != 'true'
+        run: cargo install rust-code-analysis-cli --locked --version "$RUST_CODE_ANALYSIS_VERSION"
+
+      - name: Run checks
+        env:
+          BLOCKBUSTER_REQUIRE_FFMPEG: '1'
+        run: bash tools/check.sh

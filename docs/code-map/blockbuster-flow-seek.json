@@ -1,0 +1,295 @@
+{
+  "title": "BlockBuster - Flow: seek",
+  "subtitle": "From a Right arrow press or a seek bar drag to the frame on screen",
+  "summary": "Every seek request, whether from a key, the wheel or the seek bar, ends in the Engine and the SeekController. The SeekCoalescer allows one seek in flight and keeps only the latest pending target. The seek goes to mpv as an async command and is finished by the CommandReply plus PlaybackRestart; a 2 s stall guard is the last resort. The frame appears when mpv's update callback triggers a redraw of the GtkGLArea.",
+  "mode": "flow",
+  "meta": ["seek +5 s", "one in flight", "latest wins", "hr-seek, offset 0.1"],
+  "layers": [
+    { "key": "input", "label": "1 Input", "color": "#2563eb" },
+    { "key": "dispatch", "label": "2 Engine dispatch", "color": "#0891b2" },
+    { "key": "coalesce", "label": "3 Coalesce and send", "color": "#16a34a" },
+    { "key": "mpv", "label": "4 mpv", "color": "#d97706" },
+    { "key": "display", "label": "5 Frame on screen", "color": "#7c3aed" }
+  ],
+  "clusters": [
+    { "key": "input", "label": "Input", "row": 0 },
+    { "key": "engine", "label": "Engine", "row": 1 },
+    { "key": "coalesce", "label": "Coalescing and sending", "row": 2 },
+    { "key": "mpv", "label": "mpv", "row": 3 },
+    { "key": "display", "label": "Display", "row": 4 }
+  ],
+  "nodes": [
+    {
+      "id": "key-controller",
+      "label": "Key controller",
+      "hint": "connect_key_pressed",
+      "layer": "input",
+      "cluster": "input",
+      "description": "Capture-phase key controller on the window. Converts the GTK key, calls keymap::lookup, checks that no focused slider, button, text field or popover keeps the key (Shift or Ctrl with the arrows always seek), and asks the RepeatGuard before running the action.",
+      "files": ["src/ui/keys.rs:39"]
+    },
+    {
+      "id": "keymap-lookup",
+      "label": "keymap::lookup",
+      "hint": "Right -> Seek(Forward, Small)",
+      "layer": "input",
+      "cluster": "input",
+      "description": "No modifiers: Right is Seek(Forward, Small). Shift gives the Medium step, Ctrl the Large step. SeekSteps defaults to 5, 30 and 60 s.",
+      "files": ["src/keymap.rs:116", "src/keymap.rs"]
+    },
+    {
+      "id": "repeat-guard",
+      "label": "RepeatGuard",
+      "hint": "held key repeats",
+      "layer": "input",
+      "cluster": "input",
+      "description": "A repeated press of the same key code is accepted only when Action::repeats is true. Seeks repeat, so a held Right sends one request per GTK key repeat event.",
+      "files": ["src/keymap.rs"]
+    },
+    {
+      "id": "seekbar-drag",
+      "label": "Seek bar drag",
+      "hint": "change-value",
+      "layer": "input",
+      "cluster": "input",
+      "description": "While the user drags or clicks, every change-value clamps the target, tells the ThumbHold and calls Engine::seek_absolute. The mouse wheel on the bar calls seek_relative with the small step instead.",
+      "files": ["src/ui/seekbar.rs:90", "src/ui/seek_math.rs"]
+    },
+    {
+      "id": "perform",
+      "label": "Engine::perform",
+      "hint": "Action -> Outcome",
+      "layer": "dispatch",
+      "cluster": "engine",
+      "description": "For Action::Seek, key_seek multiplies the direction sign by the step seconds (+5 or -5), calls seek_relative and returns Outcome::Seek(delta) at once; the OSD shows it without waiting for mpv.",
+      "files": ["src/player/engine_keys.rs:23", "src/player/engine_keys.rs:55"]
+    },
+    {
+      "id": "engine-seek",
+      "label": "Engine::seek_*",
+      "hint": "absolute / relative",
+      "layer": "dispatch",
+      "cluster": "engine",
+      "description": "seek_absolute and seek_relative borrow the shared SeekController with Instant::now(). When a command went out, after_send arms the stall guard; an error is logged as a warning.",
+      "files": ["src/player/engine.rs:98", "src/player/engine.rs:106", "src/player/engine.rs:128"]
+    },
+    {
+      "id": "request",
+      "label": "SeekController::request",
+      "hint": "held while loading",
+      "layer": "coalesce",
+      "cluster": "coalesce",
+      "description": "While a file is loading the target is only held in the coalescer. Otherwise the request goes to the coalescer and its result, a command or nothing, is dispatched.",
+      "files": ["src/player/seek_controller.rs:230"]
+    },
+    {
+      "id": "coalescer",
+      "label": "SeekCoalescer",
+      "hint": "one in flight, latest wins",
+      "layer": "coalesce",
+      "cluster": "coalesce",
+      "description": "Resolves the target: absolute as is, relative on top of the pending target, else the in-flight target, else the last known position; clamps to 0..duration. If a seek is in flight the target replaces pending and nothing is sent; otherwise it starts a command with exact=true.",
+      "decisions": ["Relative requests accumulate on the effective target, so ten presses of +5 become one jump of +50."],
+      "files": ["src/player/seek.rs:37", "src/player/seek.rs:72"]
+    },
+    {
+      "id": "dispatch",
+      "label": "dispatch + MpvSink",
+      "hint": "seq, Phase::Sent",
+      "layer": "coalesce",
+      "cluster": "coalesce",
+      "description": "Takes the next sequence number (from 1000), sends it through the sink, sets Phase::Sent(seq) and records target and start time. MpvSink sends the mpv command 'seek <seconds> absolute+exact' as an async command. On a send error the pending target is dropped.",
+      "files": ["src/player/seek_controller.rs:251", "src/player/seek_controller.rs:44"]
+    },
+    {
+      "id": "ffi-async",
+      "label": "ffi::command_async",
+      "hint": "mpv_command_async",
+      "layer": "coalesce",
+      "cluster": "coalesce",
+      "description": "The unsafe call that queues the command in mpv with the sequence number as userdata. It returns immediately, the GTK thread never waits.",
+      "files": ["src/player/ffi.rs:115"]
+    },
+    {
+      "id": "stall-guard",
+      "label": "Stall guard",
+      "hint": "2 s + 10 ms",
+      "layer": "coalesce",
+      "cluster": "coalesce",
+      "description": "arm_stall_guard sets a one-shot GLib timer after every command that went out. check_stall finishes a seek that has been in flight for STALL_TIMEOUT (2 s) as if it had reached its target, so a lost event cannot block later seeks.",
+      "files": ["src/player/engine.rs:136", "src/player/seek_controller.rs:18", "src/player/seek_controller.rs:129"]
+    },
+    {
+      "id": "mpv-seek",
+      "label": "mpv seeks",
+      "hint": "hr-seek, offset 0.1",
+      "layer": "mpv",
+      "cluster": "mpv",
+      "description": "mpv demuxes from the keyframe before the target and decodes up to it (hr-seek=yes, hr-seek-framedrop=no), starting 0.1 s earlier than the target (hr-seek-demuxer-offset=0.1) so the frame at the target is exact even with B-frame reordering. It emits the CommandReply and then PlaybackRestart when the first frame after the seek is ready.",
+      "decisions": ["Offset 0.1 instead of mpv's default 0: with 0 a target just before a keyframe could land up to 2 frames late (seen on 4K HEVC in Matroska).", "The seek flag is absolute+exact; the options above are set at init."],
+      "files": ["src/player/options.rs:48", "src/player/options.rs:57"]
+    },
+    {
+      "id": "events",
+      "label": "Event drain",
+      "hint": "wakeup -> wait_event",
+      "layer": "mpv",
+      "cluster": "mpv",
+      "description": "mpv's wakeup callback signals a bounded channel; drain_events reads wait_event(0) on the main context until empty and passes every result to SeekController::handle_polled, then calls after_send because a finished seek may start the next one.",
+      "files": ["src/player/engine.rs:150", "src/player/engine.rs:166"]
+    },
+    {
+      "id": "ack",
+      "label": "CommandReply",
+      "hint": "Sent -> Acked",
+      "layer": "mpv",
+      "cluster": "mpv",
+      "description": "A CommandReply with the matching seq moves the phase from Sent to Acked. Replies of older seeks are ignored. A failed reply arrives without id and is attributed to the seek in flight (finish with reached=false).",
+      "files": ["src/player/seek_controller.rs:205", "src/player/seek_controller.rs:183"]
+    },
+    {
+      "id": "restart",
+      "label": "PlaybackRestart",
+      "hint": "Acked -> finish",
+      "layer": "mpv",
+      "cluster": "mpv",
+      "description": "Only a restart that arrives while the phase is Acked counts. finish makes the target the known position, sets Idle and asks the coalescer for the pending target; if there is one it is dispatched right away.",
+      "files": ["src/player/seek_controller.rs:211", "src/player/seek_controller.rs:241", "src/player/seek.rs:46"]
+    },
+    {
+      "id": "redraw",
+      "label": "Update callback",
+      "hint": "queue_render",
+      "layer": "display",
+      "cluster": "display",
+      "description": "mpv calls the render update callback from its own thread when a new frame is ready. It only signals a channel; a local task on the GLib main context calls queue_render on the GtkGLArea.",
+      "files": ["src/player/render.rs:36", "src/player/render.rs:56"]
+    },
+    {
+      "id": "render-done",
+      "label": "GL render",
+      "hint": "render() into FBO",
+      "layer": "display",
+      "cluster": "display",
+      "description": "The GLArea render handler draws the mpv frame into the current framebuffer. In the benchmark, on_render_done after the first render following PlaybackRestart ends the latency measurement (the restart forces that render).",
+      "files": ["src/player/render.rs:103", "src/bench/probe.rs"]
+    },
+    {
+      "id": "osd-ui",
+      "label": "OSD + seek bar",
+      "hint": "feedback",
+      "layer": "display",
+      "cluster": "display",
+      "description": "The OSD shows the Outcome text (+5 s) right after the key press. The seek bar thumb stays on the requested target until playback arrives there or 2 s have passed.",
+      "files": ["src/ui/osd.rs", "src/ui/seek_math.rs:30", "src/ui/seekbar.rs:48"]
+    }
+  ],
+  "edges": [
+    ["key-controller", "keymap-lookup", "key + modifiers"],
+    ["key-controller", "repeat-guard", "accepts(code, action)?"],
+    ["keymap-lookup", "perform", "Action::Seek"],
+    ["perform", "engine-seek", "seek_relative(+5)"],
+    ["seekbar-drag", "engine-seek", "seek_absolute(t)"],
+    ["engine-seek", "request", "now"],
+    ["perform", "osd-ui", "Outcome::Seek"],
+    ["request", "coalescer", "SeekTarget"],
+    ["coalescer", "dispatch", "SeekCommand or None"],
+    ["dispatch", "ffi-async", "seek t absolute+exact"],
+    ["engine-seek", "stall-guard", "after_send"],
+    ["ffi-async", "mpv-seek", "async command"],
+    ["mpv-seek", "events", "reply, restart"],
+    ["events", "ack", "CommandReply(seq)"],
+    ["events", "restart", "PlaybackRestart"],
+    ["ack", "restart", "phase Acked"],
+    ["restart", "coalescer", "on_restart()"],
+    ["restart", "dispatch", "pending target next"],
+    ["stall-guard", "restart", "after 2 s: finish"],
+    ["mpv-seek", "redraw", "new frame"],
+    ["redraw", "render-done", "queue_render"],
+    ["render-done", "osd-ui", "thumb released"]
+  ],
+  "flows": [
+    {
+      "id": "key",
+      "label": "Right arrow",
+      "title": "Right arrow to the frame",
+      "nodes": ["key-controller", "keymap-lookup", "repeat-guard", "perform", "engine-seek", "request", "coalescer", "dispatch", "ffi-async", "mpv-seek", "events", "ack", "restart", "redraw", "render-done", "osd-ui"],
+      "steps": [
+        "Key press reaches the capture-phase controller.",
+        "keymap::lookup returns Seek(Forward, Small); the repeat guard accepts it.",
+        "Engine::perform calls seek_relative(+5) and returns Outcome::Seek(5).",
+        "The coalescer starts a command or holds the target.",
+        "The command goes out asynchronously and the stall timer is armed.",
+        "mpv replies, restarts playback and signals a new frame.",
+        "The GLArea renders; the next pending target (if any) is already on its way."
+      ]
+    },
+    {
+      "id": "drag",
+      "label": "Seek bar drag",
+      "title": "Dragging the seek bar",
+      "nodes": ["seekbar-drag", "engine-seek", "request", "coalescer", "dispatch", "ffi-async", "mpv-seek", "events", "ack", "restart", "redraw", "render-done", "osd-ui"],
+      "steps": [
+        "Each pointer move emits change-value; the target is clamped.",
+        "Engine::seek_absolute feeds the coalescer; only the latest target is kept while a seek is in flight.",
+        "After PlaybackRestart the pending target is sent, so the picture follows the pointer in a series of exact seeks.",
+        "The thumb is held on the target until playback arrives."
+      ]
+    },
+    {
+      "id": "stall",
+      "label": "Stall guard",
+      "title": "A seek that never completes",
+      "nodes": ["dispatch", "stall-guard", "restart", "coalescer"],
+      "steps": [
+        "The command went out at t=0 and the timer is armed for 2 s + 10 ms.",
+        "No PlaybackRestart arrives.",
+        "check_stall counts a stall and finishes the seek as reached.",
+        "The pending target, if any, is sent next."
+      ]
+    }
+  ],
+  "walkthroughs": [
+    {
+      "id": "repeat",
+      "label": "Held Right, 10 presses/s",
+      "header": {
+        "kind": "KEY",
+        "path": "Right held, key repeat 10/s, +5 s each, position 100 s, one seek takes about 950 ms",
+        "pairs": [["step", "Small = 5 s"], ["duration", "unknown (no upper clamp)"], ["mpv seek flag", "absolute+exact"]]
+      },
+      "stages": [
+        { "layer": "input", "title": "t = 0 ms: first press", "desc": "lookup gives Seek(Forward, Small); the guard sees a fresh press and accepts it. Engine::perform computes delta +5.", "file": "src/ui/keys.rs", "badge": { "type": "pass", "text": "accepted" } },
+        { "layer": "coalesce", "title": "Nothing in flight: command 1", "desc": "The target resolves to 100 + 5 = 105. The coalescer starts it; dispatch takes seq 1000, sets Phase::Sent(1000) and sends 'seek 105 absolute+exact'. The stall timer is armed for 2010 ms.", "file": "src/player/seek_controller.rs", "badge": { "type": "return", "text": "seq 1000, 105 s" } },
+        { "layer": "input", "title": "t = 100 ms: second press", "desc": "The same key code is held, so this is a repeat; seeks repeat, so it is accepted. The OSD shows +5 s again.", "file": "src/keymap.rs", "badge": { "type": "pass", "text": "repeat allowed" } },
+        { "layer": "coalesce", "title": "A previous seek is in flight: held", "desc": "A seek is in flight, so the effective target is 105 and the new target is 110. It becomes pending; request returns None and nothing is sent.", "file": "src/player/seek.rs", "badge": { "type": "gate", "text": "pending = 110" } },
+        { "layer": "coalesce", "title": "t = 200 to 900 ms: eight more presses", "desc": "Each one resolves on top of the pending target (115, 120, ... 150). The pending value is overwritten each time; still no new command.", "file": "src/player/seek.rs", "badge": { "type": "gate", "text": "pending = 150" } },
+        { "layer": "mpv", "title": "t = 950 ms: reply and restart", "desc": "CommandReply(1000) moves the phase to Acked, then PlaybackRestart finishes the seek. The known position becomes 105 and the controller asks the coalescer for the pending target.", "file": "src/player/seek_controller.rs", "badge": { "type": "return", "text": "Acked, restart" } },
+        { "layer": "coalesce", "title": "Command 2 with the final target", "desc": "dispatch takes seq 1001 and sends 'seek 150 absolute+exact'. Ten presses became two commands: 105 and 150. When it restarts with nothing pending, the coalescer goes idle.", "file": "src/player/seek_controller.rs", "badge": { "type": "return", "text": "seq 1001, 150 s" } },
+        { "layer": "display", "title": "Frame on screen", "desc": "mpv signals a new frame, the update callback queues a render and the GLArea draws the frame at 150 s (first frame at or after the target).", "file": "src/player/render.rs", "badge": { "type": "pass", "text": "frame drawn" } }
+      ]
+    },
+    {
+      "id": "inflight",
+      "label": "Right while in flight",
+      "header": {
+        "kind": "KEY",
+        "path": "Right pressed once while a seek to 105 s is still in flight",
+        "pairs": [["position", "100 s"], ["in flight", "105 s (seq 1000)"], ["duration", "600 s"]]
+      },
+      "stages": [
+        { "layer": "dispatch", "title": "Right arrow = +5 s", "desc": "Engine::perform calls seek_relative(+5) and returns Outcome::Seek(5) for the OSD.", "file": "src/player/engine_keys.rs", "badge": { "type": "return", "text": "+5 s" } },
+        { "layer": "coalesce", "title": "Resolve on the effective target", "desc": "effective_target is pending or in-flight: 105. 105 + 5 = 110, clamped to 0..600 stays 110. A seek is in flight, so 110 is stored as pending and nothing goes to mpv.", "file": "src/player/seek.rs", "badge": { "type": "gate", "text": "pending 110" } },
+        { "layer": "mpv", "title": "Seek 105 completes", "desc": "Reply, then PlaybackRestart. finish sets the position to 105 and on_restart takes pending 110.", "file": "src/player/seek_controller.rs", "badge": { "type": "pass", "text": "restart" } },
+        { "layer": "coalesce", "title": "Send 110", "desc": "'seek 110 absolute+exact' goes out as seq 1001; the stall timer is armed again.", "file": "src/player/seek_controller.rs", "badge": { "type": "return", "text": "seq 1001" } },
+        { "layer": "display", "title": "Frame at 110 s", "desc": "mpv renders the first frame at or after 110 s; the redraw is triggered by the update callback.", "file": "src/player/render.rs", "badge": { "type": "pass", "text": "frame" } }
+      ]
+    }
+  ],
+  "notes": [
+    { "kind": "ok", "text": "The coalescer test ten_relative_requests_collapse_into_one_command pins the 105, then 150 behavior (position 100, ten times +5)." },
+    { "kind": "info", "text": "The walkthrough latency of 950 ms is an illustrative slow seek. With a fast seek (about 150 ms) the same key repeat produces many more, smaller commands." },
+    { "kind": "info", "text": "After a restart the controller uses the seek's target as the position, not mpv's time-pos, so relative seeks build on the target." },
+    { "kind": "warn", "text": "A failed command reply carries no id (libmpv2 polls raw events) and is attributed to the seek in flight; a left-over FileLoaded can release held seeks early. Both are documented known limitations in seek_controller.rs." }
+  ]
+}

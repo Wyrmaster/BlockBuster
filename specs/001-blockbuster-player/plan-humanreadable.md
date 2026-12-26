@@ -1,0 +1,48 @@
+# BlockBuster media player: plan (plain language)
+
+[spec](spec.md) · [spec (readable)](spec-humanreadable.md) · [plan](plan.md) · [plan (readable)](plan-humanreadable.md) · [tasks](tasks.md) · [tasks (readable)](tasks-humanreadable.md)
+
+Status: Draft
+
+## The idea in short
+We write the player in Rust. mpv (the engine behind many good players) decodes the video; GTK4 and libadwaita draw the
+window so it looks like Stencil. The video is drawn inside our own window, so the controls can float over it.
+
+## Your machine
+Fedora 45 on Wayland with an NVIDIA RTX 5070 Ti and an AMD iGPU. Both are tested for hardware decoding. What's still
+missing for building: Rust, the GTK4/libadwaita/mpv development packages and flatpak-builder. I'll give you the exact
+commands in the first task.
+
+## How the parts work
+- **Instant seeking** ([FR-1](spec.md#fr-1-instant-seeking)): mpv keeps a large buffer of already-read video (also
+  behind the current position), so jumps back are quick. Seek requests never pile up: only the newest one counts. We
+  build a benchmark that measures from "seek pressed" to "picture drawn", and tune until it is under 150 ms.
+- **Keys and mouse** ([FR-2](spec.md#fr-2-keyboard-control), [FR-7](spec.md#fr-7-mouse-control-and-fullscreen)): a key
+  table maps keys to actions; seek steps are settings.
+- **Seek-bar preview** ([FR-3](spec.md#fr-3-seek-bar-with-thumbnail-preview)): a second, hidden mpv grabs small
+  pictures in the background, so playback is never disturbed.
+- **Subtitles and tracks** ([FR-4](spec.md#fr-4-subtitles-and-audiosubtitle-tracks)): mpv does the work; we add menus.
+- **Playlist and resume** ([FR-5](spec.md#fr-5-playlist-and-resume-position)): our own queue; positions go into a small
+  file that is written safely so a crash cannot damage it.
+- **Hardware decoding** ([FR-6](spec.md#fr-6-hardware-decoding)): automatic, with a setting and a safe fallback.
+- **Look** ([FR-8](spec.md#fr-8-look-and-feel)): libadwaita windows, menus and preferences; adapts to narrow windows.
+- **Desktop** ([FR-9](spec.md#fr-9-desktop-integration), [FR-10](spec.md#fr-10-always-on-top-and-screenshot)): "Open
+  With", one running window, screen stays awake, media keys. Always-on-top is best effort because Wayland has no
+  standard way to do it.
+- **Release** ([FR-11](spec.md#fr-11-build-and-release)): a Flatpak, built automatically on GitHub when a version tag
+  is pushed. Version number comes from the tag.
+
+## Decided while building
+- The Flatpak targets the GNOME 51 runtime, because GNOME 50 has an older GTK than the one on your machine.
+- Debug output from mpv is only on in development builds.
+- Only the EGL graphics path is supported, which is what GNOME uses on Wayland and X11.
+
+## Quality
+Every change must build with no warnings and stay within the complexity limits. One script runs all checks, and GitHub
+runs it on every push. Logic is separated from the windows so it can be tested without a screen.
+
+## Main risks
+- Exact seeking in videos with very rare keyframes might be slower than 150 ms. First fix: more buffering and hardware
+  decoding. Last resort (only with your OK): quick approximate pictures while you drag, exact on release.
+- Packaging mpv with NVIDIA decoding inside the Flatpak can be fiddly. It comes last so it can't block the player.
+- mpv-devel comes from RPM Fusion; I'll help you enable it if needed.

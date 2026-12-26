@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.wyrmaster.BlockBuster</id>
+  <name>BlockBuster</name>
+  <summary>Fast video player with instant seeking</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <developer id="io.github.wyrmaster">
+    <name>Stefan Pichler</name>
+  </developer>
+  <description>
+    <p>
+      BlockBuster is a video player built around instant seeking: dragging the seek bar or holding an arrow key
+      shows the exact frame at once, even in large and sparse files.
+    </p>
+    <p>
+      It plays through libmpv with hardware decoding and follows the GNOME look with GTK 4 and libadwaita.
+    </p>
+  </description>
+  <url type="homepage">https://github.com/wyrmaster/BlockBuster</url>
+  <launchable type="desktop-id">io.github.wyrmaster.BlockBuster.desktop</launchable>
+  <provides>
+    <binary>blockbuster</binary>
+  </provides>
+  <categories>
+    <category>AudioVideo</category>
+    <category>Video</category>
+    <category>Player</category>
+  </categories>
+  <content_rating type="oars-1.1"/>
+  <supports>
+    <control>pointing</control>
+    <control>keyboard</control>
+    <control>touch</control>
+  </supports>
+  <releases>
+    <release version="0.1.0" date="2026-12-26"/>
+  </releases>
+</component>

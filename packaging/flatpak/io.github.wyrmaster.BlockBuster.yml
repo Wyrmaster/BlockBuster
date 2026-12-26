@@ -1,0 +1,173 @@
+# Flatpak manifest for BlockBuster (author: Stefan Pichler).
+# Build and install locally with: bash tools/flatpak-build.sh
+app-id: io.github.wyrmaster.BlockBuster
+runtime: org.gnome.Platform
+runtime-version: '51'
+sdk: org.gnome.Sdk
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.rust-stable
+command: blockbuster
+
+# H.264 and HEVC decoders are not part of the runtime's libavcodec. They come from this extension of the freedesktop
+# runtime; declaring it here makes `flatpak install` fetch it together with the app (autodownload) The mount goes to /app/lib/codecs-extra; its libavcodec is found through add-ld-path.
+add-extensions:
+  org.freedesktop.Platform.codecs-extra:
+    version: 26.08-extra
+    directory: lib/codecs-extra
+    add-ld-path: lib
+    autodownload: true
+
+# The mount point of the extension has to exist in the app.
+cleanup-commands:
+  - mkdir -p ${FLATPAK_DEST}/lib/codecs-extra
+
+finish-args:
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --socket=pulseaudio
+  # GPU access: Mesa (AMD) and the NVIDIA driver, plus VA-API / NVDEC hardware decoding.
+  - --device=dri
+  # Read access to the usual media locations (and external drives); files elsewhere come through the file chooser
+  # portal or the command line. Pictures are writable for screenshots.
+  - --filesystem=xdg-videos:ro
+  - --filesystem=xdg-pictures
+  - --filesystem=xdg-download:ro
+  - --filesystem=/media:ro
+  - --filesystem=/run/media:ro
+  # MPRIS media keys.
+  - --own-name=org.mpris.MediaPlayer2.io.github.wyrmaster.BlockBuster
+
+# ffmpeg: the runtime's own libavcodec (VA-API / NVDEC hwaccels included) is used; flathub has no ffmpeg-full extension for 26.08.
+# The H.264 and HEVC decoders come from the codecs-extra extension declared in add-extensions above.
+
+build-options:
+  append-path: /usr/lib/sdk/rust-stable/bin
+  env:
+    CARGO_HOME: /run/build/blockbuster/cargo
+    CARGO_BUILD_JOBS: '2'
+
+modules:
+  - name: libplacebo
+    buildsystem: meson
+    config-opts:
+      - -Ddemos=false
+      - -Dtests=false
+      - -Dvulkan=enabled
+      # glad (OpenGL loader generator) downloads the GL registry at build time; mpv's GL output needs no libplacebo GL.
+      - -Dopengl=disabled
+      - -Dlcms=enabled
+      - -Dshaderc=enabled
+      - -Dglslang=disabled
+      - -Dd3d11=disabled
+    sources:
+      - type: git
+        url: https://code.videolan.org/videolan/libplacebo.git
+        tag: v7.351.0
+        commit: 98c1416e95b21cd767b84ac9ee430ccadf263ff6
+        # Pinned submodules (glad, jinja, markupsafe, fast_float) are fetched by flatpak-builder.
+      # TODO: drop this patch once libplacebo's utils_gen.py handles Python 3.14 upstream (bump the tag then).
+      # Python 3.14 (GNOME 51 SDK): ElementTree.parse() no longer passes for an Element in utils_gen.py.
+      - type: shell
+        commands:
+          - sed -i 's/ET.parse(xmlfile)/ET.parse(xmlfile).getroot()/' src/vulkan/utils_gen.py
+    cleanup:
+      - /include
+      - /lib/pkgconfig
+
+  - name: libass
+    buildsystem: autotools
+    config-opts:
+      - --disable-static
+    sources:
+      - type: archive
+        url: https://github.com/libass/libass/releases/download/0.17.3/libass-0.17.3.tar.xz
+        sha256: eae425da50f0015c21f7b3a9c7262a910f0218af469e22e2931462fed3c50959
+    cleanup:
+      - /include
+      - /lib/pkgconfig
+      - '*.la'
+
+  # mpv only knows the ytdl option (which the player sets) when it is built with Lua.
+  - name: lua
+    buildsystem: simple
+    build-commands:
+      - make linux MYCFLAGS=-fPIC -j${FLATPAK_BUILDER_N_JOBS}
+      - make install INSTALL_TOP=${FLATPAK_DEST}
+      - |
+        mkdir -p ${FLATPAK_DEST}/lib/pkgconfig
+        cat > ${FLATPAK_DEST}/lib/pkgconfig/lua-5.2.pc <<EOF
+        prefix=${FLATPAK_DEST}
+        Name: Lua
+        Description: Lua language engine
+        Version: 5.2.4
+        Libs: -L${FLATPAK_DEST}/lib -llua -lm -ldl
+        Cflags: -I${FLATPAK_DEST}/include
+        EOF
+    sources:
+      - type: archive
+        url: https://www.lua.org/ftp/lua-5.2.4.tar.gz
+        sha256: b9e2e4aad6789b3b63a056d442f7b39f0ecfca3ae0f1fc0ae4e9614401b69f4b
+    cleanup:
+      - /bin
+      - /include
+      - /lib/pkgconfig
+      - /man
+      - '*.a'
+
+  - name: mpv
+    buildsystem: meson
+    config-opts:
+      - -Dlibmpv=true
+      - -Dcplayer=false
+      - -Dbuild-date=false
+      - -Dtests=false
+      - -Dmanpage-build=disabled
+      - -Dlua=lua-5.2
+      - -Djavascript=disabled
+      - -Dgl=enabled
+      - -Dwayland=enabled
+      - -Dx11=disabled
+      - -Dvaapi=enabled
+      - -Dvulkan=enabled
+      - -Dpulse=enabled
+      - -Dpipewire=disabled
+      - -Dalsa=disabled
+      - -Djack=disabled
+    sources:
+      - type: git
+        url: https://github.com/mpv-player/mpv.git
+        tag: v0.41.0
+        commit: 2c219aa822df18a1b7fd9abe3e151cd93ad67307
+    cleanup:
+      - /share/man
+      - /share/doc
+      - /share/zsh
+      - /share/bash-completion
+
+  - name: blockbuster
+    buildsystem: simple
+    build-options:
+      env:
+        # Set from the git tag by CI and tools/flatpak-build.sh (v1.2.3, the build number is not part of it).
+        BLOCKBUSTER_VERSION: '0.0.0-dev'
+        # The linker does not search /app/lib by itself (libmpv lives there).
+        LIBRARY_PATH: /app/lib
+    build-commands:
+      - cargo --offline fetch --manifest-path Cargo.toml --locked
+      - cargo --offline build --release --locked
+      - install -Dm755 target/release/blockbuster ${FLATPAK_DEST}/bin/blockbuster
+      - bash tools/install-data.sh ${FLATPAK_DEST}
+    sources:
+      - type: dir
+        path: ../..
+        skip:
+          - .git
+          - target
+          - .flatpak-builder
+          - build-dir
+          - .codemap
+          - .idea
+          - testmedia
+          - docs
+      - cargo-sources.json

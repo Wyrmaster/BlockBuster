@@ -1,1 +1,6 @@
 .idea/
+target/
+.flatpak-builder/
+build-dir/
+testmedia/
+packaging/flatpak/.build-manifest.yml

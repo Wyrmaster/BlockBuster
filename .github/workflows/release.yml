@@ -1,0 +1,63 @@
+name: Release
+
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+
+permissions:
+  contents: read
+
+jobs:
+  # Nothing is released unless the same checks as on main pass for the tagged commit.
+  test:
+    uses: ./.github/workflows/ci.yml
+
+  flatpak:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    # flatpak, flatpak-builder and the GNOME 51 runtime tooling, as in the official flatpak-github-actions.
+    container:
+      image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-51
+      options: --privileged
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Add the Flathub remote
+        run: flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+
+      - name: Mark workspace as safe for git
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+      # The version comes from the tag (v1.2.3); the build number is the CI run number (v1.2.3.<run>).
+      - name: Compute version
+        id: version
+        run: |
+          tag="${GITHUB_REF_NAME}"
+          echo "tag=${tag}" >> "$GITHUB_OUTPUT"
+          echo "build=${tag}.${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
+
+      - name: Build the Flatpak
+        env:
+          BLOCKBUSTER_FLATPAK_WORK: ${{ runner.temp }}/flatpak
+        run: >-
+          bash tools/flatpak-build.sh
+          --no-install
+          --branch stable
+          --version "${{ steps.version.outputs.tag }}"
+          --bundle "blockbuster-${{ steps.version.outputs.build }}.x86_64.flatpak"
+
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          gh release create "${{ steps.version.outputs.tag }}"
+          --verify-tag
+          "blockbuster-${{ steps.version.outputs.build }}.x86_64.flatpak"
+          --title "BlockBuster ${{ steps.version.outputs.build }}"
+          --generate-notes

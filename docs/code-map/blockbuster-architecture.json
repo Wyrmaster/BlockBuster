@@ -1,0 +1,475 @@
+{
+  "title": "BlockBuster - Architecture",
+  "subtitle": "Built from a scan of src/, tools/, .github/ and CODEMAP.md",
+  "summary": "A Linux video player in Rust. GTK4/libadwaita widgets stay thin and wire input to plain logic modules; an Engine owns the libmpv handle and renders into a GtkGLArea; seeks are exact, asynchronous and coalesced (one in flight, latest wins); a worker thread with a second mpv handle makes hover thumbnails; a headless benchmark and GUI harness run the real app inside a private mutter session.",
+  "mode": "architecture",
+  "meta": ["Rust", "GTK4 + libadwaita", "libmpv (render API)", "headless mutter tests"],
+  "layers": [
+    { "key": "ui", "label": "UI (GTK)", "color": "#2563eb" },
+    { "key": "player", "label": "Player / logic", "color": "#16a34a" },
+    { "key": "worker", "label": "Worker thread", "color": "#d97706" },
+    { "key": "tooling", "label": "Tooling / test", "color": "#7c3aed" },
+    { "key": "external", "label": "External", "color": "#64748b" }
+  ],
+  "clusters": [
+    { "key": "shell", "label": "UI shell", "row": 0 },
+    { "key": "keys", "label": "Keymap and actions", "row": 0 },
+    { "key": "engine", "label": "Playback engine", "row": 1 },
+    { "key": "seeking", "label": "Seeking", "row": 1 },
+    { "key": "thumbs", "label": "Thumbnails", "row": 2 },
+    { "key": "tooling", "label": "Dev tooling", "row": 2 },
+    { "key": "external", "label": "External", "row": 3 }
+  ],
+  "nodes": [
+    {
+      "id": "main",
+      "label": "main / app",
+      "hint": "adw::Application",
+      "layer": "ui",
+      "cluster": "shell",
+      "description": "Process start. Splits the benchmark flags from the arguments GTK sees, creates the single-instance adw::Application, builds the window on activate, loads files from the open handler and starts the benchmark when requested.",
+      "decisions": ["Single instance over D-Bus (HANDLES_OPEN), so a second launch hands its file to the running window."],
+      "files": ["src/main.rs", "src/app.rs", "src/version.rs", "build.rs"]
+    },
+    {
+      "id": "window",
+      "label": "Window",
+      "hint": "ApplicationWindow",
+      "layer": "ui",
+      "cluster": "shell",
+      "description": "Creates the Engine, the header bar and the content overlay, loads CSS and the icon.",
+      "files": ["src/ui/window.rs", "src/ui/css.rs", "src/ui/about.rs"]
+    },
+    {
+      "id": "chrome",
+      "label": "Chrome overlay",
+      "hint": "controls + autohide",
+      "layer": "ui",
+      "cluster": "shell",
+      "description": "Overlay over the video that holds the controls, the preview card and the OSD, and shows or hides the controls on pointer activity.",
+      "decisions": ["Auto-hide timing is pure state (AutohideState) with unit tests; the widget only feeds it ticks."],
+      "files": ["src/ui/chrome.rs", "src/ui/autohide.rs"]
+    },
+    {
+      "id": "controls",
+      "label": "Controls",
+      "hint": "play, time, volume",
+      "layer": "ui",
+      "cluster": "shell",
+      "description": "Play button, time label and volume scale, refreshed from engine state.",
+      "files": ["src/ui/controls.rs", "src/ui/press_guard.rs", "src/ui/menu.rs", "src/ui/tracks_menu.rs"]
+    },
+    {
+      "id": "seekbar",
+      "label": "Seek bar",
+      "hint": "GtkScale",
+      "layer": "ui",
+      "cluster": "shell",
+      "description": "A scale over the duration. User drags and clicks (change-value) call Engine::seek_absolute, the mouse wheel calls seek_relative with the small step. A ThumbHold keeps the thumb on the target until playback arrives or 2 s pass.",
+      "files": ["src/ui/seekbar.rs", "src/ui/seek_math.rs"]
+    },
+    {
+      "id": "preview",
+      "label": "Preview card",
+      "hint": "hover thumbnail",
+      "layer": "ui",
+      "cluster": "shell",
+      "description": "Card above the seek bar. Preview::hover turns the pointer x into a time, asks the thumbnail worker for it and shows the picture and a time caption.",
+      "files": ["src/ui/preview.rs", "src/ui/preview_math.rs"]
+    },
+    {
+      "id": "osd",
+      "label": "OSD",
+      "hint": "on-screen message",
+      "layer": "ui",
+      "cluster": "shell",
+      "description": "Short on-screen message such as +5 s or Volume 70 %, shown from the text of an Outcome.",
+      "files": ["src/ui/osd.rs"]
+    },
+    {
+      "id": "keys",
+      "label": "Key controller",
+      "hint": "capture phase",
+      "layer": "ui",
+      "cluster": "shell",
+      "description": "Window-level EventControllerKey in the capture phase. Converts GTK keys to keymap keys, looks the action up, lets a focused slider, button, text field or popover keep its own keys, applies the repeat guard and runs the action.",
+      "decisions": ["Window actions (fullscreen) are done here; playback actions go to Engine::perform."],
+      "files": ["src/ui/keys.rs"]
+    },
+    {
+      "id": "mouse",
+      "label": "Mouse and drop",
+      "hint": "click, drag, wheel, drop",
+      "layer": "ui",
+      "cluster": "shell",
+      "description": "Click on the picture toggles pause, double click toggles fullscreen, drag moves the window, dropped files are loaded.",
+      "files": ["src/ui/mouse.rs", "src/ui/gestures.rs", "src/ui/drop.rs"]
+    },
+    {
+      "id": "keymap",
+      "label": "Keymap",
+      "hint": "Key + Modifiers -> Action",
+      "layer": "player",
+      "cluster": "keys",
+      "description": "Pure table from key and exact modifiers to Action, no GTK types. Right is Seek(Forward, Small), Shift is Medium, Ctrl is Large. Also holds SeekSteps (default 5, 30, 60 s, clamped to 1..600 s).",
+      "files": ["src/keymap.rs"]
+    },
+    {
+      "id": "repeat-guard",
+      "label": "RepeatGuard",
+      "hint": "key repeat filter",
+      "layer": "player",
+      "cluster": "keys",
+      "description": "Tells held-key repeats from fresh presses by key code. A repeat only runs when Action::repeats is true, so toggles do not flicker but seeks repeat.",
+      "files": ["src/keymap.rs"]
+    },
+    {
+      "id": "outcome",
+      "label": "Outcome",
+      "hint": "result for the OSD",
+      "layer": "player",
+      "cluster": "keys",
+      "description": "What an action did (Seek, Volume, Speed, Paused, ...) and the message text for it.",
+      "files": ["src/player/outcome.rs"]
+    },
+    {
+      "id": "levels",
+      "label": "Levels",
+      "hint": "speed, volume, delay steps",
+      "layer": "player",
+      "cluster": "keys",
+      "description": "Pure functions for the next speed, volume and subtitle or audio delay level.",
+      "files": ["src/player/levels.rs", "src/player/timefmt.rs"]
+    },
+    {
+      "id": "engine",
+      "label": "Engine",
+      "hint": "owns the mpv handle",
+      "layer": "player",
+      "cluster": "engine",
+      "description": "Owns the Rc<Mpv>, the SeekController and the load hooks. perform runs keyboard actions (engine_keys.rs), load resets the seek state and issues loadfile, and an event task drains mpv events on the GLib main context.",
+      "decisions": ["Every command is queued without waiting, so the GTK thread never blocks.", "Cached speed, volume and delays so repeated key presses do not wait for mpv to report the previous value."],
+      "files": ["src/player/engine.rs", "src/player/engine_keys.rs", "src/player/engine_props.rs", "src/player/engine_tracks.rs", "src/player/tracks.rs", "src/player/subtitle_files.rs", "src/player/subtitle_settings.rs"]
+    },
+    {
+      "id": "options",
+      "label": "Options",
+      "hint": "mpv option tables",
+      "layer": "player",
+      "cluster": "engine",
+      "description": "mpv options applied before init: vo=libmpv, hr-seek=yes, hr-seek-framedrop=no, hr-seek-demuxer-offset=0.1, large demuxer cache, keep-open. A unit test pins the seek values.",
+      "files": ["src/player/options.rs"]
+    },
+    {
+      "id": "hwdec",
+      "label": "Hwdec",
+      "hint": "hardware decoding",
+      "layer": "player",
+      "cluster": "engine",
+      "description": "Hardware decoding mode from the environment, applied as an option, plus observation and logging of the decoder in use.",
+      "files": ["src/player/hwdec.rs"]
+    },
+    {
+      "id": "render",
+      "label": "Render GL area",
+      "hint": "GtkGLArea + RenderContext",
+      "layer": "player",
+      "cluster": "engine",
+      "description": "Creates the video GtkGLArea and ties an mpv RenderContext to the GL context lifetime. mpv's update callback runs on an mpv thread and only signals a channel; queue_render happens on the main context, then the render handler draws into the framebuffer.",
+      "decisions": ["video-timing-offset=0 so render() does not block until the frame is due."],
+      "files": ["src/player/render.rs"]
+    },
+    {
+      "id": "ffi",
+      "label": "FFI boundary",
+      "hint": "the only unsafe",
+      "layer": "player",
+      "cluster": "engine",
+      "description": "All unsafe code: mpv_command_async, the GL proc-address loader, the render context creation, screenshot-raw frame copying and the C numeric locale.",
+      "files": ["src/player/ffi.rs", "src/player/error.rs"]
+    },
+    {
+      "id": "coalescer",
+      "label": "SeekCoalescer",
+      "hint": "pure state machine",
+      "layer": "player",
+      "cluster": "seeking",
+      "description": "Resolves Absolute and Relative targets (clamped to 0..duration). One seek in flight, one pending target, the latest request wins; relative requests build on the pending or in-flight target.",
+      "files": ["src/player/seek.rs", "src/player/seek_tests.rs"]
+    },
+    {
+      "id": "controller",
+      "label": "SeekController",
+      "hint": "Idle / Sent / Acked",
+      "layer": "player",
+      "cluster": "seeking",
+      "description": "Connects the coalescer to mpv through a SeekSink. Sends the seek as an async command, waits for the CommandReply (Acked) and then for PlaybackRestart to finish; stale replies and restarts are ignored. Also handles loading state and held seeks.",
+      "decisions": ["Time is passed in (Instant), no GTK types, so it is unit tested with a fake sink."],
+      "files": ["src/player/seek_controller.rs"]
+    },
+    {
+      "id": "stall-guard",
+      "label": "Stall guard",
+      "hint": "2 s timer",
+      "layer": "player",
+      "cluster": "seeking",
+      "description": "After a command goes out, a one-shot GLib timer (STALL_TIMEOUT 2 s plus 10 ms) calls check_stall, which finishes a seek that never completed so the queue cannot hang.",
+      "files": ["src/player/engine.rs", "src/player/seek_controller.rs"]
+    },
+    {
+      "id": "event-loop",
+      "label": "mpv event loop",
+      "hint": "wakeup -> drain",
+      "layer": "player",
+      "cluster": "seeking",
+      "description": "mpv's wakeup callback signals a bounded channel; a local future drains wait_event on the main context and feeds each event to the SeekController, the load hooks, the hwdec log and the benchmark probe.",
+      "files": ["src/player/engine.rs"]
+    },
+    {
+      "id": "thumbs-worker",
+      "label": "Thumbnail worker",
+      "hint": "background thread",
+      "layer": "worker",
+      "cluster": "thumbs",
+      "description": "One thread with a mailbox. For a request it seeks the second handle to the middle of the 5 s bucket (keyframe seek) and grabs the frame with screenshot-raw, scaled by a video filter; newer requests supersede older ones.",
+      "files": ["src/player/thumbs.rs", "src/player/thumbs_tests.rs"]
+    },
+    {
+      "id": "thumbs-mpv",
+      "label": "Second mpv handle",
+      "hint": "vo=null, hwdec=no",
+      "layer": "worker",
+      "cluster": "thumbs",
+      "description": "A separate Mpv created by the worker: no video output, audio, subtitles or hardware decoding, hr-seek=no, small demuxer cache, lowered thread priority, so playback keeps the GPU.",
+      "files": ["src/player/thumbs.rs"]
+    },
+    {
+      "id": "thumb-cache",
+      "label": "ThumbCache + Mailbox",
+      "hint": "bucketed, byte-limited",
+      "layer": "player",
+      "cluster": "thumbs",
+      "description": "Pure logic: 5 s buckets, a generation-tagged byte-limited cache, and the Mailbox that carries load, fetch and cancel requests to the worker.",
+      "files": ["src/player/thumbs_math.rs"]
+    },
+    {
+      "id": "bench",
+      "label": "Seek benchmark",
+      "hint": "--bench-seek",
+      "layer": "tooling",
+      "cluster": "tooling",
+      "description": "Runs inside the real window: latency pass (relative seeks), exactness pass, rapid-fire pass; measures from issuing the seek to the first render after PlaybackRestart, then judges medians against a limit (150 ms HD, 350 ms 4K by default).",
+      "files": ["src/bench/mod.rs", "src/bench/runner.rs", "src/bench/scenario.rs", "src/bench/stats.rs", "src/bench/report.rs", "src/bench/probe.rs", "src/bench/audio.rs", "tools/bench-seek.sh"]
+    },
+    {
+      "id": "gui-harness",
+      "label": "GUI test harness",
+      "hint": "Python Session",
+      "layer": "tooling",
+      "cluster": "tooling",
+      "description": "gui-test.sh starts pipewire and a headless mutter in a private D-Bus session; harness.py injects keys, clicks, wheel and drags through mutter's RemoteDesktop API and takes screenshots. Scenarios drive the real app.",
+      "files": ["tools/gui-test.sh", "tools/gui-test/harness.py", "tools/gui-test/scenario.py", "tools/gui-test/preview_scenario.py", "tools/gui-test/tracks_scenario.py"]
+    },
+    {
+      "id": "check",
+      "label": "check.sh",
+      "hint": "fmt, clippy, test",
+      "layer": "tooling",
+      "cluster": "tooling",
+      "description": "cargo fmt --check, clippy with -D warnings and the cognitive_complexity lint, cargo test, then the complexity gate.",
+      "files": ["tools/check.sh", "clippy.toml", "rustfmt.toml"]
+    },
+    {
+      "id": "complexity",
+      "label": "Complexity gate",
+      "hint": "rust-code-analysis",
+      "layer": "tooling",
+      "cluster": "tooling",
+      "description": "Fails when a function exceeds cognitive complexity 10 or cyclomatic complexity 11; authoritative over clippy's metric.",
+      "files": ["tools/complexity.sh"]
+    },
+    {
+      "id": "ci",
+      "label": "CI",
+      "hint": "GitHub Actions",
+      "layer": "tooling",
+      "cluster": "tooling",
+      "description": "Fedora 45 container with GTK, libadwaita, mpv and ffmpeg; checks out with tags and runs tools/check.sh.",
+      "files": [".github/workflows/ci.yml"]
+    },
+    {
+      "id": "testmedia",
+      "label": "Test media",
+      "hint": "ffmpeg clips",
+      "layer": "tooling",
+      "cluster": "tooling",
+      "description": "Generated clips for tests and the benchmark; tests that need ffmpeg skip silently unless BLOCKBUSTER_REQUIRE_FFMPEG=1.",
+      "files": ["tools/make-testmedia.sh", "src/player/test_support.rs"]
+    },
+    {
+      "id": "libmpv",
+      "label": "libmpv",
+      "hint": "decode, seek, render",
+      "layer": "external",
+      "cluster": "external",
+      "description": "Demuxing, decoding, seeking and the OpenGL render API; used through libmpv2 and libmpv2-sys.",
+      "files": ["Cargo.toml", "src/player/ffi.rs"]
+    },
+    {
+      "id": "gtk",
+      "label": "GTK4 / libadwaita",
+      "hint": "toolkit",
+      "layer": "external",
+      "cluster": "external",
+      "description": "Widgets, event controllers, GLib main loop and GtkGLArea.",
+      "files": ["Cargo.toml", "src/ui/window.rs"]
+    },
+    {
+      "id": "mutter",
+      "label": "mutter + pipewire",
+      "hint": "headless test session",
+      "layer": "external",
+      "cluster": "external",
+      "description": "Private headless Wayland compositor with a virtual 1920x1080 monitor, pipewire for screen capture and dbus-run-session; the app never touches the real desktop.",
+      "files": ["tools/gui-test.sh", "tools/bench-seek.sh"]
+    },
+    {
+      "id": "ffmpeg",
+      "label": "ffmpeg / ffprobe",
+      "hint": "media and keyframes",
+      "layer": "external",
+      "cluster": "external",
+      "description": "Generates test clips and, via ffprobe, reads the keyframe times the benchmark uses.",
+      "files": ["tools/make-testmedia.sh", "src/bench/runner.rs"]
+    }
+  ],
+  "edges": [
+    ["main", "window", "builds on activate"],
+    ["main", "engine", "load files"],
+    ["main", "bench", "spawn if flag"],
+    ["window", "chrome", "content overlay"],
+    ["window", "engine", "creates"],
+    ["chrome", "controls", "contains"],
+    ["chrome", "seekbar", "contains"],
+    ["chrome", "preview", "contains"],
+    ["chrome", "osd", "contains"],
+    ["chrome", "keys", "installs"],
+    ["chrome", "mouse", "installs"],
+    ["keys", "keymap", "lookup"],
+    ["keys", "repeat-guard", "accepts?"],
+    ["keys", "engine", "perform(action)"],
+    ["keys", "osd", "show message"],
+    ["engine", "outcome", "returns"],
+    ["outcome", "osd", "message text"],
+    ["engine", "levels", "next level"],
+    ["mouse", "engine", "pause, load"],
+    ["controls", "engine", "play, volume"],
+    ["seekbar", "engine", "seek_absolute / relative"],
+    ["seekbar", "preview", "hover x"],
+    ["preview", "thumbs-worker", "request time"],
+    ["engine", "options", "applies at init"],
+    ["options", "hwdec", "hwdec option"],
+    ["engine", "controller", "seek requests"],
+    ["controller", "coalescer", "request / on_restart"],
+    ["controller", "ffi", "command_async"],
+    ["controller", "stall-guard", "armed after send"],
+    ["event-loop", "controller", "polled events"],
+    ["engine", "event-loop", "spawns"],
+    ["ffi", "libmpv", "mpv_command_async"],
+    ["engine", "libmpv", "properties, loadfile"],
+    ["render", "ffi", "render context"],
+    ["render", "libmpv", "draw frame"],
+    ["libmpv", "event-loop", "wakeup"],
+    ["libmpv", "render", "update callback"],
+    ["render", "window", "video widget"],
+    ["thumbs-worker", "thumbs-mpv", "seek + screenshot-raw"],
+    ["thumbs-worker", "thumb-cache", "insert / mailbox"],
+    ["thumb-cache", "preview", "ready picture"],
+    ["thumbs-mpv", "libmpv", "second handle"],
+    ["engine", "preview", "load hook"],
+    ["bench", "engine", "seeks via public API"],
+    ["bench", "render", "probe: render done"],
+    ["bench", "ffmpeg", "ffprobe keyframes"],
+    ["bench", "mutter", "runs inside"],
+    ["gui-harness", "mutter", "keys, shots"],
+    ["gui-harness", "main", "launches app"],
+    ["check", "complexity", "last step"],
+    ["ci", "check", "runs"],
+    ["testmedia", "ffmpeg", "generates clips"],
+    ["window", "gtk", "uses"]
+  ],
+  "flows": [
+    {
+      "id": "key-press",
+      "label": "Key press",
+      "title": "Right arrow to a seek and an OSD message",
+      "nodes": ["keys", "keymap", "repeat-guard", "engine", "controller", "coalescer", "ffi", "libmpv", "event-loop", "outcome", "osd"],
+      "steps": [
+        "ui/keys.rs receives the key in the capture phase and converts it to a keymap key.",
+        "keymap::lookup maps Right to Seek(Forward, Small); the RepeatGuard lets a held key repeat because seeks repeat.",
+        "Engine::perform turns the step into +5 s and calls seek_relative.",
+        "SeekController and SeekCoalescer start a command or hold the target; the command is sent with mpv_command_async.",
+        "The Outcome::Seek(+5) message goes to the OSD immediately, without waiting for mpv.",
+        "mpv events (CommandReply, PlaybackRestart) come back through the event loop and finish the seek."
+      ],
+      "decisions": ["The OSD shows the requested delta at once; it does not wait for the frame."]
+    },
+    {
+      "id": "seek-drag",
+      "label": "Seek bar drag",
+      "title": "Dragging the seek bar",
+      "nodes": ["seekbar", "engine", "controller", "coalescer", "ffi", "libmpv", "event-loop", "render", "preview", "thumbs-worker"],
+      "steps": [
+        "GtkScale emits change-value for every pointer move while dragging.",
+        "The seek bar clamps the target, tells ThumbHold, and calls Engine::seek_absolute.",
+        "The coalescer keeps only the latest target while one seek is in flight.",
+        "On PlaybackRestart the pending target goes out next; mpv renders and the area is redrawn.",
+        "Meanwhile hover keeps asking the thumbnail worker for the time under the pointer."
+      ]
+    },
+    {
+      "id": "hover-preview",
+      "label": "Hover preview",
+      "title": "Hover over the seek bar to a thumbnail",
+      "nodes": ["seekbar", "preview", "thumb-cache", "thumbs-worker", "thumbs-mpv", "libmpv"],
+      "steps": [
+        "The pointer moves over the bar; Preview::hover converts x to seconds and a 5 s bucket.",
+        "A cached bucket is shown at once; otherwise a request is posted to the worker mailbox (newest supersedes).",
+        "The worker seeks the second handle with a keyframe seek and grabs screenshot-raw.",
+        "The thumbnail is inserted into the cache and delivered to the main context, which updates the card picture."
+      ]
+    },
+    {
+      "id": "file-load",
+      "label": "File load",
+      "title": "Opening a file",
+      "nodes": ["main", "engine", "controller", "libmpv", "event-loop", "preview", "thumbs-worker"],
+      "steps": [
+        "Open handler or drop calls Engine::load.",
+        "load resets the SeekController (seeks are held while loading) and sends loadfile.",
+        "mpv reports FileLoaded; the controller releases a held seek, the track menus refresh and the load hooks run.",
+        "The preview hook tells the worker to load the same file into its own handle."
+      ]
+    },
+    {
+      "id": "bench-run",
+      "label": "Benchmark run",
+      "title": "bench-seek.sh to a verdict",
+      "nodes": ["bench", "mutter", "main", "engine", "render", "ffmpeg"],
+      "steps": [
+        "tools/bench-seek.sh starts mutter headless in a private D-Bus session and the release app with --bench-seek.",
+        "bench::parse_args splits the flags; main spawns the runner on the first activate.",
+        "The runner loads the file, reads keyframes with ffprobe and runs latency, exactness and rapid-fire passes through the public Engine API.",
+        "The probe ends each measurement at the first render after PlaybackRestart.",
+        "stats and report print medians and the verdict; the exit code is 0 for pass and 1 for a missed limit."
+      ]
+    }
+  ],
+  "notes": [
+    { "kind": "ok", "text": "Logic that needs no display lives in plain modules with unit tests (keymap, seek, seek_controller, *_math, levels); the widgets only wire GTK to them." },
+    { "kind": "ok", "text": "unsafe code is confined to src/player/ffi.rs." },
+    { "kind": "info", "text": "Seven clusters are shown instead of the usual 4 to 6, because the brief named seven regions." },
+    { "kind": "warn", "text": "plan.md lists modules that do not exist yet (playlist, store, integration, ui/playlist_panel, ui/prefs); this map shows only what is in src/ today." },
+    { "kind": "warn", "text": "Most of the code is not committed yet, so the map reflects the working tree at scan time." }
+  ]
+}
