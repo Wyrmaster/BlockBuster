@@ -13,6 +13,12 @@ pub const HWDEC_CURRENT: &str = "hwdec-current";
 const HWDEC_CURRENT_ID: u64 = 3;
 const HWDEC: &str = "hwdec";
 const SOFTWARE: &str = "no";
+/// `Auto` uses NVDEC only (with the copying variant for when its GL interop is missing): it passes the seek limits
+/// of AC-1.1 to AC-1.3. VA-API on the AMD 780M does not (HD 150 to 210 ms, 4K 460 ms median, software 68 / 216 ms), and
+/// mpv's own `auto-safe` picks `vulkan-copy` on AMD, which is slower still (acceptance run D-2), so mpv never chooses.
+const AUTO_LIST: &str = "nvdec,nvdec-copy";
+/// "Hardware" is an explicit request for the GPU: also VA-API, zero-copy first. Never `vulkan-copy`.
+const HARDWARE_LIST: &str = "nvdec,nvdec-copy,vaapi,vaapi-copy";
 /// Environment override for development and for testing a specific setting (`auto`, `hardware`, `software`).
 const API_ENV_VAR: &str = "BLOCKBUSTER_HWDEC_API";
 const ENV_VAR: &str = "BLOCKBUSTER_HWDEC";
@@ -20,10 +26,10 @@ const ENV_VAR: &str = "BLOCKBUSTER_HWDEC";
 /// The "decoding" preference (AC-6.3). Kept independent of the preferences window, which stores and loads it later.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum HwDecoding {
-  /// Hardware decoding where it is known to work, software otherwise.
+  /// NVDEC where it works, software otherwise (VA-API is too slow at seeking on AMD).
   #[default]
   Auto,
-  /// Any hardware decoder mpv can find, including the ones `Auto` considers unsafe; software if none works.
+  /// Like `Auto`, plus VA-API (zero-copy, then copying); software if none works. Never `vulkan-copy`.
   Hardware,
   /// Never use hardware decoding.
   Software,
@@ -45,8 +51,8 @@ impl HwDecoding {
   /// The value of mpv's `hwdec` option.
   pub const fn mpv_value(self) -> &'static str {
     match self {
-      Self::Auto => "auto-safe",
-      Self::Hardware => "auto",
+      Self::Auto => AUTO_LIST,
+      Self::Hardware => HARDWARE_LIST,
       Self::Software => SOFTWARE,
     }
   }
@@ -156,15 +162,40 @@ mod tests {
 
   #[test]
   fn maps_each_setting_to_an_mpv_value() {
-    assert_eq!(HwDecoding::Auto.mpv_value(), "auto-safe");
-    assert_eq!(HwDecoding::Hardware.mpv_value(), "auto");
+    assert_eq!(HwDecoding::Auto.mpv_value(), "nvdec,nvdec-copy");
+    assert_eq!(
+      HwDecoding::Hardware.mpv_value(),
+      "nvdec,nvdec-copy,vaapi,vaapi-copy"
+    );
     assert_eq!(HwDecoding::Software.mpv_value(), "no");
+  }
+
+  /// D-2: mpv's `auto` and `auto-safe` pick `vulkan-copy` on AMD, which is slower than software.
+  #[test]
+  fn no_mode_lets_mpv_choose_a_decoder_by_itself() {
+    for mode in HwDecoding::ALL {
+      let value = mode.mpv_value();
+      assert!(!value.contains("vulkan"), "{value}");
+      assert!(!value.starts_with("auto"), "{value}");
+    }
+  }
+
+  #[test]
+  fn real_mpv_accepts_every_mode_value() {
+    for mode in HwDecoding::ALL {
+      let result = Mpv::with_initializer(|init| {
+        init.set_option("vo", "null")?;
+        init.set_option("ao", "null")?;
+        init.set_option(HWDEC, mode.mpv_value())
+      });
+      assert!(result.is_ok(), "{mode:?}: {:?}", result.err());
+    }
   }
 
   #[test]
   fn a_raw_api_overrides_the_mode_only_when_given() {
-    assert_eq!(value_for(HwDecoding::Auto, None), "auto-safe");
-    assert_eq!(value_for(HwDecoding::Auto, Some("  ")), "auto-safe");
+    assert_eq!(value_for(HwDecoding::Auto, None), AUTO_LIST);
+    assert_eq!(value_for(HwDecoding::Auto, Some("  ")), AUTO_LIST);
     assert_eq!(value_for(HwDecoding::Software, Some("vaapi")), "vaapi");
   }
 

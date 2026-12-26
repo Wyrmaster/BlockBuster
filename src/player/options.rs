@@ -122,6 +122,14 @@ fn diagnostics_enabled() -> bool {
   cfg!(debug_assertions) || std::env::var_os("BLOCKBUSTER_MPV_LOG").is_some()
 }
 
+/// `BLOCKBUSTER_MPV_LOG=<level>` (`v`, `debug`, `trace`, ...) raises the log level of every mpv module; any other
+/// value (such as `1`) only turns the default diagnostics on.
+fn msg_level_override(value: Option<&str>) -> Option<String> {
+  const LEVELS: [&str; 7] = ["fatal", "error", "warn", "info", "v", "debug", "trace"];
+  let level = value?.trim();
+  LEVELS.contains(&level).then(|| format!("all={level}"))
+}
+
 pub fn apply(init: &MpvInitializer, hwdec: HwDecoding) -> Result<()> {
   hwdec::apply(init, hwdec)?;
   let diagnostics = diagnostics_enabled().then_some(DIAGNOSTIC_OPTIONS);
@@ -130,6 +138,9 @@ pub fn apply(init: &MpvInitializer, hwdec: HwDecoding) -> Result<()> {
     .chain(diagnostics);
   for (name, value) in tables.flat_map(|table| table.iter()) {
     init.set_option(name, format_value(value).as_str())?;
+  }
+  if let Some(level) = msg_level_override(std::env::var("BLOCKBUSTER_MPV_LOG").ok().as_deref()) {
+    init.set_option("msg-level", level.as_str())?;
   }
   let unknown = apply_lenient(UI_OPTIONS, |name, value| init.set_option(name, value));
   for name in unknown {
@@ -225,6 +236,18 @@ mod tests {
     ] {
       assert_eq!(lookup(name).as_deref(), Some("no"), "{name}");
     }
+  }
+
+  #[test]
+  fn mpv_log_variable_can_raise_the_level() {
+    assert_eq!(msg_level_override(Some("v")).as_deref(), Some("all=v"));
+    assert_eq!(
+      msg_level_override(Some(" debug ")).as_deref(),
+      Some("all=debug")
+    );
+    assert_eq!(msg_level_override(Some("1")), None);
+    assert_eq!(msg_level_override(Some("all=trace,x=y")), None);
+    assert_eq!(msg_level_override(None), None);
   }
 
   /// A real mpv accepts every option of every table (mpv 0.41 names; the Flatpak build has Lua, the others need it

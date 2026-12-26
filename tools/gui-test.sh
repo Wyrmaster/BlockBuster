@@ -8,13 +8,12 @@
 # release build (RELEASE=1 for release). Run one at a time, and not while a benchmark uses the GPU.
 set -euo pipefail
 
-cd "$(dirname "$0")/.."
+here="$(cd "$(dirname "$0")" && pwd)"
+cd "$here/.."
 scenario="${1:-tools/gui-test/scenario.py}"
 shots="${2:-target/gui-test}"
 binary="./target/debug/blockbuster"
 [[ -n "${RELEASE:-}" ]] && binary="./target/release/blockbuster"
-
-
 
 if pgrep -f '^[^ ]*blockbuster --bench' > /dev/null; then
   echo "a benchmark is running; not starting (it needs the GPU to itself)" >&2
@@ -34,36 +33,28 @@ fi
 exec 9> "${TMPDIR:-/tmp}/gui-test.lock"
 flock 9
 
-# A private runtime dir keeps this session's wayland socket and PipeWire apart from the real desktop.
+# shellcheck source=tools/silent-audio.sh
+source "$here/silent-audio.sh"
+
+# A private runtime dir keeps this session's wayland socket and PipeWire apart from the real desktop. The real one
+# is remembered so the clean-up can never be pointed at it.
+REAL_XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
 runtime="$(mktemp -d /tmp/gui-test.XXXXXX)"
 chmod 700 "$runtime"
 cleanup() {
-  [[ -n "${wp:-}" ]] && kill "$wp" 2> /dev/null || true
-  [[ -n "${pw:-}" ]] && kill "$pw" 2> /dev/null || true
-  # Whatever the private session left behind (portals, gvfs, ...) is found by its runtime dir and ended.
-  for environ in /proc/[0-9]*/environ; do
-    if tr "\\0" "\\n" 2> /dev/null < "$environ" | grep -qx "XDG_RUNTIME_DIR=$runtime"; then
-      kill "$(basename "$(dirname "$environ")")" 2> /dev/null || true
-    fi
-  done
-  sleep 1
-  for mount in "$runtime"/gvfs "$runtime"/doc; do fusermount3 -uz "$mount" 2> /dev/null || true; done
-  rm -rf "$runtime" 2> /dev/null || true
+  end_private_session "$runtime" || return 0
+  remove_private_runtime "$runtime" || true
 }
 trap cleanup EXIT
 
 export XDG_RUNTIME_DIR="$runtime"
 # Whatever a scenario forgets to isolate still never reaches the real resume file, config or window state.
 export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config"
+mkdir -p "$runtime/tmp"
 unset DISPLAY WAYLAND_DISPLAY
-pipewire > "$runtime/pipewire.log" 2>&1 &
-pw=$!
-sleep 0.5
-# Without a session manager nothing links the capture stream to gst's pipewiresrc.
-wireplumber > "$runtime/wireplumber.log" 2>&1 &
-wp=$!
-sleep 1
+start_silent_audio "$runtime" || exit 1
 
-BB_BINARY="$binary" BB_CLIP="$clip" BB_SHOTS="$shots" timeout "${GUI_TEST_TIMEOUT:-180}" \
+# TMPDIR inside the private runtime dir: the temp folders of the scenarios are deleted with it.
+TMPDIR="$runtime/tmp" BB_BINARY="$binary" BB_CLIP="$clip" BB_SHOTS="$shots" timeout "${GUI_TEST_TIMEOUT:-180}" \
   dbus-run-session -- mutter --headless --wayland --no-x11 --virtual-monitor 1920x1080 -- \
   python3 -I -X utf8 "$scenario"

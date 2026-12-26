@@ -31,7 +31,8 @@ type SharedRenderer = Rc<RefCell<Option<Renderer>>>;
 impl Renderer {
   fn new(mpv: &Rc<Mpv>, area: &gtk::GLArea) -> Result<Self> {
     let loader = Rc::new(GlLoader::new()?);
-    let mut context = ffi::create_render_context(mpv, loader.clone())?;
+    let display = ffi::native_display(&area.display());
+    let mut context = ffi::create_render_context(mpv, loader.clone(), display)?;
     let (sender, receiver) = async_channel::bounded::<()>(1);
     context.set_update_callback(move || {
       let _ = sender.try_send(());

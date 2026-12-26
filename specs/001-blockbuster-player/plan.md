@@ -104,9 +104,12 @@ repeat and shuffle behave the same everywhere. Resume store key is the canonical
 and a timestamp. A 10 s timer plus events (pause, seek, quit) save; writes are atomic so a kill cannot corrupt the file.
 
 ## FR-6 Hardware decoding ([T-8](tasks.md#t-8))
-Default `hwdec=auto-safe` with `gpu-api=opengl`. Setting maps to `auto-safe` / `auto` (hardware) / `no`. On the NVIDIA
-card mpv uses `nvdec` through CUDA/GL interop; on AMD it uses VA-API. A `hwdec-current` observer logs the active
-decoder; mpv itself falls back to software on decode errors (AC-6.4), which we verify with a forced-failure test.
+Explicit hwdec lists with `gpu-api=opengl` (never mpv's `auto`/`auto-safe`, which pick the slow `vulkan-copy` on
+AMD): Automatic `nvdec,nvdec-copy`, Hardware `nvdec,nvdec-copy,vaapi,vaapi-copy`, Software `no`. VA-API needs the
+native display passed to the mpv render context (`ffi::native_display`); on the AMD 780M it works but seeks slower
+than software (see the addendum of `docs/acceptance-v1.0.0.md`), so only Hardware tries it. A `hwdec-current` observer
+logs the active decoder; mpv itself falls back to software on decode errors (AC-6.4), which we verify with a
+forced-failure test.
 **Risk:** Hardware decoding inside the Flatpak uses libavcodec 62 of the GNOME runtime (AV1, VP9, VA-API/NVDEC hwaccels) plus the H.264 and HEVC decoders of `org.freedesktop.Platform.codecs-extra//26.08-extra`, which the manifest declares with `add-extensions` (`autodownload: true`, `autodelete: false`, mounted at `lib/codecs-extra`, `add-ld-path: lib`; verified: mounted and used, H.264 and HEVC decode with nvdec and in software in the sandbox; the auto-download itself could not be tested because the extension is already installed here). Flathub has no `ffmpeg-full` extension for 25.08/26.08. If the extension is missing, a video stream without a decoder is detected after the first playback start and the OSD says so (`PlayerEvent::NoVideoDecoder`). `BLOCKBUSTER_HWDEC_API` forces a raw mpv hwdec API for testing. NVDEC additionally needs the NVIDIA GL extension. Checked in
 [T-36](tasks.md#t-36); if it fails there, we document the working alternative (VA-API NVIDIA driver extension).
 

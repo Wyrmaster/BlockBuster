@@ -33,12 +33,12 @@ Progress: 4 / 36
 - [x] **T-13** Create preview pictures in the background ([details](tasks.md#t-13))
 - [x] **T-14** Show the preview when hovering the seek bar ([details](tasks.md#t-14))
 
-## Step 5: Tracks and subtitles (0 / 2)
+## Step 5: Tracks and subtitles (2 / 2)
 
 - [x] **T-15** Switch audio and subtitle tracks, load subtitle files ([details](tasks.md#t-15))
 - [x] **T-16** Fix out-of-sync subtitles and set their size ([details](tasks.md#t-16))
 
-## Step 6: Playlist and resume (0 / 5)
+## Step 6: Playlist and resume (5 / 5)
 
 - [x] **T-17** Playlist logic: queue, next, repeat and shuffle ([details](tasks.md#t-17))
 - [x] **T-18** Playlist panel in the window ([details](tasks.md#t-18))
@@ -46,7 +46,7 @@ Progress: 4 / 36
 - [x] **T-20** Remember chosen tracks for each video ([details](tasks.md#t-20))
 - [x] **T-21** Turn resume off or clear it ([details](tasks.md#t-21))
 
-## Step 7: Window, preferences, look (0 / 5)
+## Step 7: Window, preferences, look (5 / 5)
 
 - [x] **T-22** Preferences window and settings file ([details](tasks.md#t-22))
 - [x] **T-23** Aspect ratio, rotate and flip ([details](tasks.md#t-23))
@@ -54,7 +54,7 @@ Progress: 4 / 36
 - [x] **T-25** Looks right when narrow, on HiDPI and in light and dark ([details](tasks.md#t-25))
 - [x] **T-26** Right-click menu with common actions ([details](tasks.md#t-26))
 
-## Step 8: Desktop integration (0 / 5)
+## Step 8: Desktop integration (5 / 5)
 
 - [x] **T-27** App icon and entry; shows up in "Open With" ([details](tasks.md#t-27))
 - [x] **T-28** Open files from everywhere, one running window ([details](tasks.md#t-28))
@@ -62,10 +62,10 @@ Progress: 4 / 36
 - [x] **T-30** GNOME media controls and keyboard media keys ([details](tasks.md#t-30))
 - [x] **T-31** Always on top and screenshot key ([details](tasks.md#t-31))
 
-## Step 9: Release (0 / 5)
+## Step 9: Release (4 / 5)
 
 - [x] **T-32** Enforce the code complexity limits ([details](tasks.md#t-32))
 - [x] **T-33** Build the Flatpak and install it ([details](tasks.md#t-33))
 - [ ] **T-34** A version tag builds the release automatically ([details](tasks.md#t-34))
-- [ ] **T-35** Write the README ([details](tasks.md#t-35))
-- [ ] **T-36** Final test on your machine against all criteria ([details](tasks.md#t-36))
+- [x] **T-35** Write the README ([details](tasks.md#t-35))
+- [x] **T-36** Final test on your machine against all criteria ([details](tasks.md#t-36))

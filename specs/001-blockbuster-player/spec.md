@@ -83,8 +83,8 @@ the frame at that time with its timestamp.
 - [ ] <a id="ac-5-6"></a>**AC-5.6** Repeat modes: off, repeat one, repeat all, shuffle
 
 ### FR-6 Hardware decoding
-- [ ] <a id="ac-6-1"></a>**AC-6.1** Hardware decoding (VA-API and NVDEC) is used automatically when the machine supports it and falls back to software decoding when not
-- [ ] <a id="ac-6-2"></a>**AC-6.2** 4K HEVC and AV1 files play smoothly (no dropped frames in a 5-minute test) on hardware that can decode them
+- [ ] <a id="ac-6-1"></a>**AC-6.1** NVDEC hardware decoding is used automatically when available and falls back to software decoding when not; VA-API is used only when the user selects Hardware, because on the tested AMD 780M it seeks slower than software and would break AC-1.1 to AC-1.3
+- [ ] <a id="ac-6-2"></a>**AC-6.2** 4K HEVC and AV1 files play smoothly (no dropped frames in a 5-minute test) on hardware that can decode them (NVDEC automatically, VA-API with the Hardware setting; otherwise software, within the seek limits of FR-1)
 - [ ] <a id="ac-6-3"></a>**AC-6.3** The preferences have a setting for decoding: automatic, hardware, software
 - [ ] <a id="ac-6-4"></a>**AC-6.4** If hardware decoding fails mid-file, playback switches to software and continues without closing the player
 

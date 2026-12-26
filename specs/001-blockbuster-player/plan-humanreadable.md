@@ -24,7 +24,7 @@ commands in the first task.
 - **Subtitles and tracks** ([FR-4](spec.md#fr-4-subtitles-and-audiosubtitle-tracks)): mpv does the work; we add menus.
 - **Playlist and resume** ([FR-5](spec.md#fr-5-playlist-and-resume-position)): our own queue; positions go into a small
   file that is written safely so a crash cannot damage it.
-- **Hardware decoding** ([FR-6](spec.md#fr-6-hardware-decoding)): automatic, with a setting and a safe fallback.
+- **Hardware decoding** ([FR-6](spec.md#fr-6-hardware-decoding)): Automatic uses NVIDIA's decoder (NVDEC) where it works and software otherwise, because on the AMD chip the hardware decoder seeks slower than software; the "Hardware" setting also tries VA-API; Software never uses the GPU. mpv never picks its slow Vulkan decoder.
 - **Look** ([FR-8](spec.md#fr-8-look-and-feel)): libadwaita windows, menus and preferences; adapts to narrow windows.
 - **Desktop** ([FR-9](spec.md#fr-9-desktop-integration), [FR-10](spec.md#fr-10-always-on-top-and-screenshot)): "Open
   With", one running window, screen stays awake, media keys. Always-on-top is best effort because Wayland has no

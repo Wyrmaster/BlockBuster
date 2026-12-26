@@ -5,6 +5,8 @@ use std::mem;
 use std::os::unix::ffi::OsStrExt;
 use std::rc::Rc;
 
+use gtk::glib::object::ObjectExt;
+use gtk::glib::prelude::ObjectType;
 use libloading::Library;
 use libmpv2::render::{OpenGLInitParams, RenderContext, RenderParam, RenderParamApiType};
 use libmpv2::Mpv;
@@ -94,19 +96,77 @@ fn gl_proc_address(loader: &Rc<GlLoader>, name: &str) -> *mut c_void {
   loader.proc_address(name)
 }
 
+/// The native display connection behind a GDK display, which mpv needs to open VA-API (`vaGetDisplay*`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum NativeDisplay {
+  Wayland(*const c_void),
+  X11(*const c_void),
+  /// Neither (a broadway display, say): mpv falls back to its DRM probing.
+  None,
+}
+
+type GetNativeDisplay = unsafe extern "C" fn(*mut c_void) -> *mut c_void;
+
+/// Which native display a GDK display type is, by its GObject type name.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum DisplayKind {
+  Wayland,
+  X11,
+}
+
+fn display_kind(type_name: &str) -> Option<DisplayKind> {
+  match type_name {
+    "GdkWaylandDisplay" => Some(DisplayKind::Wayland),
+    "GdkX11Display" => Some(DisplayKind::X11),
+    _ => None,
+  }
+}
+
+/// Asks libgtk-4 for the `wl_display` or X11 `Display` of `display`; there is no safe crate for it in the dependency set.
+pub(super) fn native_display(display: &gtk::gdk::Display) -> NativeDisplay {
+  let Some(kind) = display_kind(display.type_().name()) else {
+    return NativeDisplay::None;
+  };
+  let symbol: &[u8] = match kind {
+    DisplayKind::Wayland => b"gdk_wayland_display_get_wl_display\0",
+    DisplayKind::X11 => b"gdk_x11_display_get_xdisplay\0",
+  };
+  // SAFETY: the library and symbol are the GTK ones already loaded into this process; the signature matches
+  // `struct wl_display *gdk_wayland_display_get_wl_display (GdkDisplay *)` and `Display *gdk_x11_display_get_xdisplay`.
+  let pointer = unsafe {
+    let library = libloading::os::unix::Library::this();
+    let Ok(function) = library.get::<GetNativeDisplay>(symbol) else {
+      return NativeDisplay::None;
+    };
+    function(display.as_ptr().cast())
+  };
+  match (pointer.is_null(), kind) {
+    (true, _) => NativeDisplay::None,
+    (false, DisplayKind::Wayland) => NativeDisplay::Wayland(pointer.cast_const()),
+    (false, DisplayKind::X11) => NativeDisplay::X11(pointer.cast_const()),
+  }
+}
+
 /// Creates the mpv render context. The returned context borrows the handle only by contract:
 /// the caller must keep `mpv` alive (and drop the context first), which `Renderer` enforces.
+/// `display` is handed to mpv so that zero-copy VA-API can open the GPU through the same connection as GTK.
 pub(super) fn create_render_context(
   mpv: &Mpv,
   loader: Rc<GlLoader>,
+  display: NativeDisplay,
 ) -> Result<RenderContext<'static>> {
-  let params = [
+  let mut params = vec![
     RenderParam::ApiType(RenderParamApiType::OpenGl),
     RenderParam::InitParams(OpenGLInitParams {
       get_proc_address: gl_proc_address,
       ctx: loader,
     }),
   ];
+  match display {
+    NativeDisplay::Wayland(pointer) => params.push(RenderParam::WaylandDisplay(pointer)),
+    NativeDisplay::X11(pointer) => params.push(RenderParam::X11Display(pointer)),
+    NativeDisplay::None => {}
+  }
   let context = mpv.create_render_context(params)?;
   // SAFETY: only the lifetime marker is erased; see the function documentation for the contract.
   Ok(unsafe { mem::transmute::<RenderContext<'_>, RenderContext<'static>>(context) })
@@ -500,5 +560,21 @@ mod frame_tests {
     std::thread::spawn(|| assert!(set_thread_nice(5)))
       .join()
       .expect("thread");
+  }
+}
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+
+  #[test]
+  fn gdk_display_types_map_to_their_native_kind() {
+    assert_eq!(
+      display_kind("GdkWaylandDisplay"),
+      Some(DisplayKind::Wayland)
+    );
+    assert_eq!(display_kind("GdkX11Display"), Some(DisplayKind::X11));
+    assert_eq!(display_kind("GdkBroadwayDisplay"), None);
+    assert_eq!(display_kind(""), None);
   }
 }

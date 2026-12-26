@@ -21,8 +21,14 @@ cargo build --release
 To get the desktop file, icons and metainfo for a local install, run `bash tools/install-data.sh [prefix]` (default
 `/usr/local`; `sudo` if needed). The Flatpak uses the same script with the prefix `/app`.
 
-Hardware decoding works on both GPUs of the development machine: the AMD Radeon 780M through VA-API (Mesa) and the
-NVIDIA RTX 5070 Ti through NVDEC or the NVIDIA VA-API driver. By default the player uses mpv's `hwdec=auto-safe` (preferences: Automatic, Hardware, Software; `BLOCKBUSTER_HWDEC` overrides it for development); in the Flatpak
+Hardware decoding, as measured on the development machine (acceptance run, `docs/acceptance-v1.0.0.md`): the NVIDIA
+RTX 5070 Ti decodes through NVDEC and meets the seek limits. The AMD Radeon 780M decodes through VA-API (zero-copy,
+H.264 and HEVC only with Mesa builds that include those codecs, as in the Flatpak; the Fedora host Mesa has AV1 only),
+but its seeks are slower than the Ryzen's software decoding (Flatpak HD about 150 ms median, 4K about 460 ms, against
+68 ms and 216 ms in software), so it misses the limits. The preferences therefore are: Automatic uses NVDEC where it
+works and software otherwise (never mpv's `vulkan-copy`, which is slower than software on AMD); Hardware additionally
+tries VA-API (`nvdec`, `nvdec-copy`, `vaapi`, `vaapi-copy`) for people who prefer low power over the fastest seeks;
+Software never uses the GPU (`BLOCKBUSTER_HWDEC` overrides the setting for development). In the Flatpak
 the GPU stack comes from `--device=dri`, the Mesa and NVIDIA GL extensions of the runtime, and
 `org.freedesktop.Platform.VAAPI.nvidia` for the NVIDIA VA-API driver (install it with the matching runtime branch if
 the NVIDIA card should decode through VA-API). To choose a GPU, use `DRI_PRIME=1` (Mesa) or

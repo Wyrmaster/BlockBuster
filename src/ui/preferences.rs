@@ -125,7 +125,10 @@ fn hwdec_row(config: &Config, engine: &Rc<Engine>) -> adw::ComboRow {
   let labels: Vec<&str> = HwDecoding::ALL.iter().map(|mode| mode.label()).collect();
   let row = adw::ComboRow::builder()
     .title("Hardware decoding")
-    .subtitle("Automatic: hardware where safe. Applies to the next file or seek")
+    .subtitle(
+      "Automatic: NVIDIA hardware, otherwise software. Hardware also tries VA-API. \
+       Applies to the next file or seek",
+    )
     .model(&gtk::StringList::new(&labels))
     .build();
   let current = config.effective_hwdec();

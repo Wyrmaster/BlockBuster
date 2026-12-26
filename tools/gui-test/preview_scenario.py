@@ -233,13 +233,21 @@ def test_hold(s):
 
 
 def test_file_change(s, second):
-  """A second file opened in the running app: the old picture must not come back on the first hover."""
+  """A second file opened in the running app: the old picture must not come back on the card."""
   x = at(0.35)
   settle(s, x)
   check('setup: card shows the first file', eventually_card(s, 6.0, x)[0] is not None)
   subprocess.run([os.environ['BB_BINARY'], second], env=ENV, timeout=30, check=False)
   time.sleep(2.0)
-  check('card is hidden when another file is loaded', card(s.image()) is None)
+  # Accepted behaviour (D-4): the pointer still rests on the bar, so the card may come back at once for the new
+  # file. What must never happen is the old file's picture showing on it.
+  img = s.image()
+  box = card(img)
+  if box:
+    grey = picture_grey(img, box)
+    check('a card shown right after the file change is not of the old file',
+          abs(grey - expected_grey(0.35)) > 25 or abs(grey - expected_grey(0.35, inverted=True)) <= 25,
+          f'grey {grey}, old file about {expected_grey(0.35):.0f}, new file about {expected_grey(0.35, inverted=True):.0f}')
   settle(s, x + 3)
   delay, img, box = eventually_card(s, 3.0, x + 3)
   check('card shows again for the second file', delay is not None)

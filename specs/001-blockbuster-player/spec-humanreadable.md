@@ -55,8 +55,8 @@ Hover the bar to see a small picture of that moment.
 - [ ] Repeat one, repeat all, shuffle ([AC-5.6](spec.md#ac-5-6))
 
 ### Hardware decoding ([FR-6](spec.md#fr-6-hardware-decoding))
-- [ ] Graphics-card decoding is used automatically, with a fallback ([AC-6.1](spec.md#ac-6-1))
-- [ ] 4K HEVC and AV1 play smoothly ([AC-6.2](spec.md#ac-6-2))
+- [ ] NVIDIA card decoding is used automatically, with a fallback to software; VA-API (AMD/Intel) only when you choose Hardware, because it seeks slower there ([AC-6.1](spec.md#ac-6-1))
+- [ ] 4K HEVC and AV1 play smoothly on NVIDIA automatically, on AMD/Intel with the Hardware setting ([AC-6.2](spec.md#ac-6-2))
 - [ ] Setting: automatic, hardware or software ([AC-6.3](spec.md#ac-6-3))
 - [ ] If hardware fails, playback continues in software ([AC-6.4](spec.md#ac-6-4))
 
