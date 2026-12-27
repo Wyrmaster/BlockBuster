@@ -70,8 +70,8 @@ Progress: 38 / 56
 - [x] **T-35** Write the README ([details](tasks.md#t-35))
 - [x] **T-36** Final test on your machine against all criteria ([details](tasks.md#t-36))
 
-## Step 10: Customizable keys (0 / 5)
-- [ ] **T-37** One table of all actions with their default keys, and the rules for assigning, swapping and refusing keys ([details](tasks.md#t-37))
+## Step 10: Customizable keys (1 / 5)
+- [x] **T-37** One table of all actions with their default keys, and the rules for assigning, swapping and refusing keys ([details](tasks.md#t-37))
 - [ ] **T-38** Save only your changes in the config file; a damaged entry falls back to the default ([details](tasks.md#t-38))
 - [ ] **T-39** The window uses that table and changes apply at once ([details](tasks.md#t-39))
 - [ ] **T-40** "Keyboard shortcuts" page in the preferences with capture, Swap/Cancel and reset ([details](tasks.md#t-40))

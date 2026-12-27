@@ -33,7 +33,10 @@ impl Engine {
       Action::ToggleFullscreen
       | Action::LeaveFullscreen
       | Action::PlaylistNext
-      | Action::PlaylistPrevious => None,
+      | Action::PlaylistPrevious
+      | Action::ToggleSubtitles
+      | Action::CycleSubtitle
+      | Action::CycleAudio => None,
     }
   }
 

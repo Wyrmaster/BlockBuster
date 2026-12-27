@@ -34,7 +34,7 @@ tasks are in `specs/001-blockbuster-player/`. User-facing docs (benchmark, GUI h
 | `src/store/` | JSON persistence under the user dirs: `atomic` (write via temp file + rename), `json`, `config`, `resume` + `resume_cache`, `window_state`; `attack_tests` holds hostile-input tests | `atomic.rs`, `config.rs`, `resume.rs` |
 | `src/mpris/` | MPRIS2 D-Bus service (`org.mpris.MediaPlayer2`): `model` (pure state), `interfaces` (zbus objects) | `mod.rs` |
 | `src/playlist.rs`, `src/media_files.rs` | playlist model (order, repeat, shuffle, remove rules); media/subtitle file-type detection and folder scanning | `playlist.rs`, `media_files.rs` |
-| `src/keymap.rs` | key + modifiers to `Action`, seek steps, key-repeat guard; no GTK types | `lookup` |
+| `src/keymap.rs` | `ACTIONS` table (ids, labels, default keys), `KeyCombo` text form, `KeyMap` (assign/swap/reset), active map, seek steps, key-repeat guard; no GTK types | `lookup`, `KeyMap` |
 | `src/bench/` | `--bench-seek` benchmark inside the real window (scenario, runner, stats, report, audio probe) | `mod.rs` (doc comment defines the verdict rules) |
 | `tools/` | `check.sh`, `complexity.sh`, `bench-seek.sh`, `make-testmedia.sh`, `gui-test.sh` + `gui-test/` (harness), `install-data.sh` (desktop/icons/metainfo), `flatpak-build.sh`, `flatpak-sources.sh` (regenerates `cargo-sources.json`) | `check.sh`, `gui-test/harness.py` (`Session`) |
 | `packaging/flatpak/` | Flatpak manifest (GNOME runtime, codecs extension `lib/codecs-extra`), vendored `cargo-sources.json`; built by `tools/flatpak-build.sh` (writes the ignored `.build-manifest.yml`) | `io.github.wyrmaster.BlockBuster.yml` |
