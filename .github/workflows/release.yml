@@ -16,17 +16,30 @@ jobs:
     needs: test
     runs-on: ubuntu-latest
     permissions:
-      contents: write
+      contents: read
     # flatpak, flatpak-builder and the GNOME 51 runtime tooling, as in the official flatpak-github-actions.
     container:
       image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-51
       options: --privileged
+      # The root disk of the runner is too small for the GNOME 51 SDK, its locale, the codecs, the Rust extension and
+      # the build ("Delta requires 1.8 GB free space"). The runner's second disk is mounted at /mnt (about 70 GB), so
+      # the Flatpak installation and the build cache live there.
+      volumes:
+        - /mnt:/mnt
+    env:
+      FLATPAK_USER_DIR: /mnt/flatpak/user
+      BLOCKBUSTER_FLATPAK_WORK: /mnt/flatpak/work
     steps:
       - name: Check out
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
           fetch-tags: true
+
+      - name: Prepare the build disk
+        run: |
+          mkdir -p "$FLATPAK_USER_DIR" "$BLOCKBUSTER_FLATPAK_WORK"
+          df -h / /mnt
 
       - name: Add the Flathub remote
         run: flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
@@ -42,9 +55,15 @@ jobs:
           echo "tag=${tag}" >> "$GITHUB_OUTPUT"
           echo "build=${tag}.${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
 
+      # The metainfo (shown in software centres) lists its releases in the source; the tag has to be the newest one.
+      - name: Check that the metainfo lists the tagged release
+        run: |
+          version="${{ steps.version.outputs.tag }}"
+          version="${version#v}"
+          grep -q "<release version=\"${version}\"" data/metainfo/io.github.wyrmaster.BlockBuster.metainfo.xml \
+            || { echo "data/metainfo lists no release ${version}; add it before tagging" >&2; exit 1; }
+
       - name: Build the Flatpak
-        env:
-          BLOCKBUSTER_FLATPAK_WORK: ${{ runner.temp }}/flatpak
         run: >-
           bash tools/flatpak-build.sh
           --no-install
@@ -52,12 +71,36 @@ jobs:
           --version "${{ steps.version.outputs.tag }}"
           --bundle "blockbuster-${{ steps.version.outputs.build }}.x86_64.flatpak"
 
+      # The container has no gh; the release is created by the next job from this artifact.
+      - name: Upload the bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: flatpak-bundle
+          path: blockbuster-${{ steps.version.outputs.build }}.x86_64.flatpak
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    needs: flatpak
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download the bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: flatpak-bundle
+
       - name: Create the release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: >-
-          gh release create "${{ steps.version.outputs.tag }}"
-          --verify-tag
-          "blockbuster-${{ steps.version.outputs.build }}.x86_64.flatpak"
-          --title "BlockBuster ${{ steps.version.outputs.build }}"
-          --generate-notes
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+          BUILD: ${{ github.ref_name }}.${{ github.run_number }}
+        run: |
+          ls -l
+          gh release create "$TAG" \
+            --verify-tag \
+            "blockbuster-${BUILD}.x86_64.flatpak" \
+            --title "BlockBuster ${BUILD}" \
+            --generate-notes
