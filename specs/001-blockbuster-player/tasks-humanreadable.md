@@ -62,10 +62,10 @@ Progress: 4 / 36
 - [x] **T-30** GNOME media controls and keyboard media keys ([details](tasks.md#t-30))
 - [x] **T-31** Always on top and screenshot key ([details](tasks.md#t-31))
 
-## Step 9: Release (4 / 5)
+## Step 9: Release (5 / 5)
 
 - [x] **T-32** Enforce the code complexity limits ([details](tasks.md#t-32))
 - [x] **T-33** Build the Flatpak and install it ([details](tasks.md#t-33))
-- [ ] **T-34** A version tag builds the release automatically ([details](tasks.md#t-34))
+- [x] **T-34** A version tag builds the release automatically ([details](tasks.md#t-34))
 - [x] **T-35** Write the README ([details](tasks.md#t-35))
 - [x] **T-36** Final test on your machine against all criteria ([details](tasks.md#t-36))
