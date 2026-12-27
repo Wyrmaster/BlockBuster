@@ -13,6 +13,7 @@ use libmpv2::events::Event;
 use libmpv2::Mpv;
 
 use super::options;
+use super::test_support::{encoder_args, pick_encoder};
 use super::thumbs::{ThumbResult, Thumbnails};
 use super::thumbs_math::bucket_start;
 
@@ -34,8 +35,15 @@ struct Clips {
 }
 
 /// Every second of a clip has its own grey: luma = 16 + 10 * second, one keyframe per second.
-fn encode(dir: &Path, name: &str, size: &str, sar: &str, gop: u32) -> Result<PathBuf, String> {
-  let target = dir.join(format!("thumb-{name}-v4.mkv"));
+fn encode(
+  dir: &Path,
+  encoder: &str,
+  name: &str,
+  size: &str,
+  sar: &str,
+  gop: u32,
+) -> Result<PathBuf, String> {
+  let target = dir.join(format!("thumb-{name}-{encoder}-v5.mkv"));
   if target.exists() {
     return Ok(target);
   }
@@ -46,17 +54,8 @@ fn encode(dir: &Path, name: &str, size: &str, sar: &str, gop: u32) -> Result<Pat
   );
   let output = Command::new("ffmpeg")
     .args(["-y", "-loglevel", "error", "-f", "lavfi", "-i", &source])
-    .args([
-      "-c:v",
-      "libx264",
-      "-preset",
-      "ultrafast",
-      "-g",
-      &gop.to_string(),
-      "-keyint_min",
-      &gop.to_string(),
-    ])
-    .args(["-sc_threshold", "0", "-an", "-f", "matroska"])
+    .args(encoder_args(encoder, gop))
+    .args(["-an", "-f", "matroska"])
     .arg(&partial)
     .output()
     .map_err(|error| format!("cannot run ffmpeg: {error}"))?;
@@ -81,15 +80,16 @@ fn clips() -> Option<&'static Clips> {
       }
       let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("target/testmedia");
       std::fs::create_dir_all(&dir).expect("testmedia dir");
+      let encoder = pick_encoder().unwrap_or_else(|error| panic!("{error}"));
       let make = |name, size, sar| {
-        encode(&dir, name, size, sar, 25).unwrap_or_else(|error| panic!("{error}"))
+        encode(&dir, &encoder, name, size, sar, 25).unwrap_or_else(|error| panic!("{error}"))
       };
       Some(Clips {
         hd: make("hd", "1920x1080", "1"),
         uhd: make("uhd", "3840x2160", "1"),
         sd: make("sd", "640x480", "1"),
         anamorphic: make("anamorphic", "960x1080", "2"),
-        sparse: encode(&dir, "sparse", "640x360", "1", 125)
+        sparse: encode(&dir, &encoder, "sparse", "640x360", "1", 125)
           .unwrap_or_else(|error| panic!("{error}")),
       })
     })
