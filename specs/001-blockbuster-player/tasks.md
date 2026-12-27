@@ -2,7 +2,7 @@
 
 [spec](spec.md) · [spec (readable)](spec-humanreadable.md) · [plan](plan.md) · [plan (readable)](plan-humanreadable.md) · [tasks](tasks.md) · [tasks (readable)](tasks-humanreadable.md)
 
-Status: Draft
+Status: In progress (Steps 10 to 15 added, approved)
 
 
 ## Step 1: Setup
@@ -67,3 +67,44 @@ Status: Draft
 - [x] <a id="t-34"></a>**T-34** Release workflow: tag `vMAJOR.MINOR.PATCH` builds the Flatpak, build number from the CI run, attached to the release ([FR-11](spec.md#fr-11-build-and-release), [AC-11.3](spec.md#ac-11-3)) **Progress:** proven in CI on tag v1.0.0 (run 4): checks, Flatpak build and release job passed; release v1.0.0 has `blockbuster-v1.0.0.4.x86_64.flatpak` attached. Needed fixes on the way: libx264-free test media, runner disk space.
 - [x] <a id="t-35"></a>**T-35** README: building on Fedora with `dnf`, running, installing the Flatpak, both GPUs ([FR-11](spec.md#fr-11-build-and-release), [AC-11.4](spec.md#ac-11-4)) **Progress:** README written; GPU paragraph matches the measured behaviour (T-36).
 - [x] <a id="t-36"></a>**T-36** On-device acceptance run: seek benchmark table (HD, sparse, 4K; NVIDIA and AMD), hardware decoding inside the Flatpak, checklist of all ACs ([FR-1](spec.md#fr-1-instant-seeking), [FR-6](spec.md#fr-6-hardware-decoding), [FR-11](spec.md#fr-11-build-and-release), [AC-1.1](spec.md#ac-1-1), [AC-1.2](spec.md#ac-1-2), [AC-6.2](spec.md#ac-6-2), [AC-11.2](spec.md#ac-11-2)) **Progress:** headless run done, report in `docs/acceptance-v1.0.0.md`. NVIDIA passes all seek limits (native and Flatpak). AMD 780M: VA-API works but seeks slower than software, so Automatic is NVDEC-only; software meets HD and sparse limits, 4K HEVC is marginal (median about 300 ms, one row 370 ms). Left for the user on a real desktop: AMD session, sound, drag and drop, file chooser, HiDPI, 5-minute dropped frames, AC-6.4.
+
+## Step 10: Customizable keys
+
+- [ ] <a id="t-37"></a>**T-37** Keymap model: stable action ids, labels and defaults in one `ACTIONS` table, `KeyCombo` with canonical text form, `KeyMap` with assign/swap/clear/reset/conflict/reserved; `lookup` reads the active map; pure unit tests ([FR-13](spec.md#fr-13-customizable-keyboard-shortcuts), [AC-13.1](spec.md#ac-13-1), [AC-13.3](spec.md#ac-13-3), [AC-13.4](spec.md#ac-13-4), [AC-13.5](spec.md#ac-13-5), [AC-13.8](spec.md#ac-13-8))
+- [ ] <a id="t-38"></a>**T-38** Config store: `shortcuts` overrides object, tolerant parsing (unknown ids and keys ignored), round trip and corrupt-file tests ([FR-13](spec.md#fr-13-customizable-keyboard-shortcuts), [AC-13.6](spec.md#ac-13-6), [AC-13.7](spec.md#ac-13-7))
+- [ ] <a id="t-39"></a>**T-39** Key dispatch through `KeyMap` (window keys and the GTK accelerators for Open, Preferences, playlist panel); live update without restart ([FR-13](spec.md#fr-13-customizable-keyboard-shortcuts), [AC-13.6](spec.md#ac-13-6))
+- [ ] <a id="t-40"></a>**T-40** Preferences page "Keyboard shortcuts": rows per action, capture dialog (Escape cancels, Backspace clears), several keys per action, Swap/Cancel dialog, reset per action and Reset all with confirmation; GUI scenario ([FR-13](spec.md#fr-13-customizable-keyboard-shortcuts), [AC-13.1](spec.md#ac-13-1), [AC-13.2](spec.md#ac-13-2), [AC-13.3](spec.md#ac-13-3), [AC-13.4](spec.md#ac-13-4), [AC-13.5](spec.md#ac-13-5))
+- [ ] <a id="t-41"></a>**T-41** `shortcut_label` shows the user's keys in tooltips, the right-click menu and the shortcut overview ([FR-13](spec.md#fr-13-customizable-keyboard-shortcuts), [AC-13.9](spec.md#ac-13-9))
+
+## Step 11: Transport buttons
+
+- [ ] <a id="t-42"></a>**T-42** New actions `Stop` and `Seek(Direction, Button)` (10 s) in the keymap table with default keys; Stop in the session: save resume, stop engine, start screen, playlist kept ([FR-12](spec.md#fr-12-transport-buttons), [AC-12.3](spec.md#ac-12-3), [AC-12.4](spec.md#ac-12-4))
+- [ ] <a id="t-43"></a>**T-43** Playlist neighbour query (`has_previous` / `has_next` with repeat and shuffle); MPRIS `CanGoNext` / `CanGoPrevious` use it ([FR-12](spec.md#fr-12-transport-buttons), [AC-12.2](spec.md#ac-12-2))
+- [ ] <a id="t-44"></a>**T-44** Control bar row Previous, Back 10 s, Play/Pause, Forward 10 s, Next, Stop: icons, tooltips with keys, enabled states, accessible labels, auto-hide and keyboard focus ([FR-12](spec.md#fr-12-transport-buttons), [AC-12.1](spec.md#ac-12-1), [AC-12.2](spec.md#ac-12-2), [AC-12.5](spec.md#ac-12-5))
+- [ ] <a id="t-45"></a>**T-45** Phone width: Back, Forward and Stop move to the overflow menu; GUI scenario for all buttons at desktop and phone width ([FR-12](spec.md#fr-12-transport-buttons), [AC-12.5](spec.md#ac-12-5), [AC-12.6](spec.md#ac-12-6))
+
+## Step 12: Debian package
+
+- [ ] <a id="t-46"></a>**T-46** Spike: build on a `debian:trixie` container, list every API above GTK 4.18 / libadwaita 1.7 / rustc 1.85, gate them behind a cargo feature with fallbacks; report anything that would change visible behaviour to the Technical Lead ([FR-14](spec.md#fr-14-install-on-debian), [AC-14.2](spec.md#ac-14-2), [AC-14.5](spec.md#ac-14-5))
+- [ ] <a id="t-47"></a>**T-47** `packaging/debian/` recipe (native format, offline build from vendored crates, `dpkg-shlibdeps`, desktop/icon/metainfo/MIME, cache-refresh scripts) and `tools/deb-build.sh` (podman, build dir under `~/.cache`) ([FR-14](spec.md#fr-14-install-on-debian), [AC-14.3](spec.md#ac-14-3), [AC-14.4](spec.md#ac-14-4), [AC-14.5](spec.md#ac-14-5))
+- [ ] <a id="t-48"></a>**T-48** Release workflow: `deb` job on `debian:trixie`, version `X.Y.Z.<run>` from the tag, attached to the release next to the Flatpak; `ci.yml` builds the `.deb` on `main` ([FR-14](spec.md#fr-14-install-on-debian), [AC-14.1](spec.md#ac-14-1))
+- [ ] <a id="t-49"></a>**T-49** Check in a clean `debian:trixie` container: `apt install ./*.deb`, no missing libraries, validators, headless start, `apt purge` leaves only user data ([FR-14](spec.md#fr-14-install-on-debian), [AC-14.2](spec.md#ac-14-2), [AC-14.3](spec.md#ac-14-3), [AC-14.4](spec.md#ac-14-4))
+
+## Step 13: Manual and release
+
+- [ ] <a id="t-50"></a>**T-50** README "Manual": starting videos (command line, double-click, Open With, drag and drop), default app, control bar, seek bar, playlist, tracks and subtitles, resume, preferences, hardware decoding, known limits; key table generated from `ACTIONS` between markers with the test `readme_key_table_is_current` ([FR-15](spec.md#fr-15-manual-in-the-readme), [AC-15.1](spec.md#ac-15-1), [AC-15.2](spec.md#ac-15-2), [AC-15.3](spec.md#ac-15-3), [AC-15.4](spec.md#ac-15-4), [AC-15.5](spec.md#ac-15-5))
+- [ ] <a id="t-51"></a>**T-51** README Debian section: apt build dependencies, `.deb` install, supported releases, Debian 12 uses the Flatpak ([FR-14](spec.md#fr-14-install-on-debian), [AC-14.6](spec.md#ac-14-6))
+- [ ] <a id="t-52"></a>**T-52** Acceptance for FR-12 to FR-15 (headless, silent), full regression, metainfo release entry 1.1.0; the Technical Lead asks the user before the next tag ([FR-12](spec.md#fr-12-transport-buttons), [AC-12.1](spec.md#ac-12-1), [FR-13](spec.md#fr-13-customizable-keyboard-shortcuts), [AC-13.6](spec.md#ac-13-6), [FR-14](spec.md#fr-14-install-on-debian), [AC-14.2](spec.md#ac-14-2), [FR-15](spec.md#fr-15-manual-in-the-readme), [AC-15.4](spec.md#ac-15-4))
+
+Order: T-37 first (T-42 adds actions to its table). Steps 10, 11 and 12 can run in parallel after T-37 except where they touch the same file; T-46 (spike) comes before T-47. Step 14 is independent of Steps 10 to 12 and can start at once (it only touches `media_files.rs`, `session.rs`, the config and the preferences page: coordinate with T-40, which also edits the preferences). Step 13 comes last and its manual (T-50) must also describe FR-16.
+
+## Step 14: Folder siblings
+
+- [x] <a id="t-53"></a>**T-53** `media_files::siblings_of`: list the folder of the opened file (no subfolders, no hidden files, natural order, opened file kept and indexed, read errors give `None`); unit tests including odd names and unreadable folders ([FR-16](spec.md#fr-16-load-the-other-videos-of-the-folder), [AC-16.1](spec.md#ac-16-1), [AC-16.5](spec.md#ac-16-5), [AC-16.6](spec.md#ac-16-6))
+- [x] <a id="t-54"></a>**T-54** Open path: exactly one file and the setting on builds the playlist from the siblings with the opened file current, listing in the background so playback starts at once; config key `load_folder_siblings` (default on) and the preferences switch with its explanation ([FR-16](spec.md#fr-16-load-the-other-videos-of-the-folder), [AC-16.1](spec.md#ac-16-1), [AC-16.2](spec.md#ac-16-2), [AC-16.3](spec.md#ac-16-3), [AC-16.4](spec.md#ac-16-4), [AC-16.7](spec.md#ac-16-7), [AC-16.8](spec.md#ac-16-8))
+- [ ] <a id="t-55"></a>**T-55** GUI scenario: one file, several files, folder, switch off, 5,000-file folder, unreadable folder, second-start hand-over; the manual (T-50) and acceptance (T-52) cover FR-16 ([FR-16](spec.md#fr-16-load-the-other-videos-of-the-folder), [AC-16.1](spec.md#ac-16-1), [AC-16.2](spec.md#ac-16-2), [AC-16.7](spec.md#ac-16-7))
+
+## Step 15: Track keys
+
+- [ ] <a id="t-56"></a>**T-56** Subtitle on/off, subtitle cycle (tracks, then off) and audio cycle: engine functions, actions `toggle-subtitles`, `cycle-subtitle`, `cycle-audio` in the key table (defaults V, Shift+S, Shift+A), on-screen messages naming the track, choices remembered with the resume position; unit and GUI tests ([FR-4](spec.md#fr-4-subtitles-and-audiosubtitle-tracks), [AC-4.7](spec.md#ac-4-7), [AC-4.8](spec.md#ac-4-8), [AC-4.9](spec.md#ac-4-9), [AC-13.1](spec.md#ac-13-1))
+

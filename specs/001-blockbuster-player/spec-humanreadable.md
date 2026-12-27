@@ -45,6 +45,9 @@ Hover the bar to see a small picture of that moment.
 - [ ] Subtitle and audio delay in 100 ms steps ([AC-4.4](spec.md#ac-4-4))
 - [ ] Subtitle size setting ([AC-4.5](spec.md#ac-4-5))
 - [ ] Your track choice is remembered per file ([AC-4.6](spec.md#ac-4-6))
+- [ ] Key V turns subtitles on and off ([AC-4.7](spec.md#ac-4-7))
+- [ ] Key Shift+S cycles subtitle tracks, then off ([AC-4.8](spec.md#ac-4-8))
+- [ ] Key Shift+A cycles audio tracks ([AC-4.9](spec.md#ac-4-9))
 
 ### Playlist and resume ([FR-5](spec.md#fr-5-playlist-and-resume-position))
 - [ ] Several files or a folder become a playlist; next file starts automatically ([AC-5.1](spec.md#ac-5-1))
@@ -93,6 +96,50 @@ Hover the bar to see a small picture of that moment.
 - [ ] A version tag triggers the release build ([AC-11.3](spec.md#ac-11-3))
 - [ ] README explains building on Fedora and installing ([AC-11.4](spec.md#ac-11-4))
 
+### Transport buttons ([FR-12](spec.md#fr-12-transport-buttons))
+- [ ] Control bar: Previous, Back 10 s, Play/Pause, Forward 10 s, Next, Stop, with tooltips ([AC-12.1](spec.md#ac-12-1))
+- [ ] Previous/Next follow the playlist and are greyed out when there is none ([AC-12.2](spec.md#ac-12-2))
+- [ ] The 10 s buttons seek as fast as the keys ([AC-12.3](spec.md#ac-12-3))
+- [ ] Stop returns to the start screen and remembers the position ([AC-12.4](spec.md#ac-12-4))
+- [ ] They hide with the controls, work with the keyboard and screen readers ([AC-12.5](spec.md#ac-12-5))
+- [ ] On a narrow window Previous, Play/Pause and Next stay; the rest is in the menu ([AC-12.6](spec.md#ac-12-6))
+
+### Customizable shortcuts ([FR-13](spec.md#fr-13-customizable-keyboard-shortcuts))
+- [ ] A "Keyboard shortcuts" page in the preferences lists every action with its key ([AC-13.1](spec.md#ac-13-1))
+- [ ] Click a row, press the new key; Escape cancels, Backspace clears ([AC-13.2](spec.md#ac-13-2))
+- [ ] An action can have several keys ([AC-13.3](spec.md#ac-13-3))
+- [ ] A key that is already taken asks Swap or Cancel ([AC-13.4](spec.md#ac-13-4))
+- [ ] Reset per action and Reset all ([AC-13.5](spec.md#ac-13-5))
+- [ ] Changes apply at once and are saved ([AC-13.6](spec.md#ac-13-6))
+- [ ] A broken config entry never stops the player from starting ([AC-13.7](spec.md#ac-13-7))
+- [ ] Reserved and system keys are refused with a message ([AC-13.8](spec.md#ac-13-8))
+- [ ] Tooltips and menus show your keys ([AC-13.9](spec.md#ac-13-9))
+
+### Install on Debian ([FR-14](spec.md#fr-14-install-on-debian))
+- [ ] Each release has a `.deb` for Debian 13 and Ubuntu 25.04+, built by CI ([AC-14.1](spec.md#ac-14-1))
+- [ ] `apt install ./blockbuster_*.deb` works on a clean Debian 13 ([AC-14.2](spec.md#ac-14-2))
+- [ ] Icon, menu entry and video associations are installed ([AC-14.3](spec.md#ac-14-3))
+- [ ] Removing it leaves only your own settings ([AC-14.4](spec.md#ac-14-4))
+- [ ] The recipe is in the repository ([AC-14.5](spec.md#ac-14-5))
+- [ ] The README explains apt and tells Debian 12 users to use the Flatpak ([AC-14.6](spec.md#ac-14-6))
+
+### Manual ([FR-15](spec.md#fr-15-manual-in-the-readme))
+- [ ] How to start videos: command line, double-click, Open With, drag and drop ([AC-15.1](spec.md#ac-15-1))
+- [ ] How to make BlockBuster the default video app ([AC-15.2](spec.md#ac-15-2))
+- [ ] Control bar, seek bar, playlist, subtitles, resume, preferences ([AC-15.3](spec.md#ac-15-3))
+- [ ] A key table that matches the program, and how to change keys ([AC-15.4](spec.md#ac-15-4))
+- [ ] Hardware decoding setting and known limits ([AC-15.5](spec.md#ac-15-5))
+
+### Load the other videos of the folder ([FR-16](spec.md#fr-16-load-the-other-videos-of-the-folder))
+- [ ] Opening one file queues every other video of its folder in natural order; the opened one plays first ([AC-16.1](spec.md#ac-16-1))
+- [ ] Opening several files or a folder works as before ([AC-16.2](spec.md#ac-16-2))
+- [ ] A preferences switch "Load other videos from the same folder", on by default ([AC-16.3](spec.md#ac-16-3))
+- [ ] Next/Previous walk through the folder; resume works for each file ([AC-16.4](spec.md#ac-16-4))
+- [ ] Only videos and audio are queued, never hidden or other files ([AC-16.5](spec.md#ac-16-5))
+- [ ] If the folder can't be read, the file plays anyway ([AC-16.6](spec.md#ac-16-6))
+- [ ] Large folders don't freeze the window ([AC-16.7](spec.md#ac-16-7))
+- [ ] The playlist panel shows the queued files; the switch explains itself ([AC-16.8](spec.md#ac-16-8))
+
 ## Not part of version 1
 - Network shares, URLs and streams as a goal
 - DVD/Blu-ray menus, TV tuner, recording
@@ -100,9 +147,12 @@ Hover the bar to see a small picture of that moment.
 - Windows and macOS
 - Online subtitle download
 - Recent-files list, RPM package
+- Debian 12 or older packages, other architectures, an apt repository
+- Customizing mouse actions
+- Matching by file name pattern (all videos of the folder are used), subfolders, adding neighbours on drag and drop
 
 ## Decided
 - Seek times 150 ms (HD) and 350 ms (4K, raised after measuring) stay
 - Default keys and 5 / 30 / 60 s steps stay
 - No recent-files list in version 1, only resume positions
-- Flatpak only, no RPM
+- Flatpak plus a `.deb` for Debian 13 / Ubuntu 25.04+; no RPM

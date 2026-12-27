@@ -22,6 +22,7 @@ use crate::player::engine::Engine;
 use crate::player::engine_events::PlayerEvent;
 use crate::player::tracks::{self, TrackKind};
 use crate::playlist::Playlist;
+use crate::store::config::Config;
 use crate::store::resume::{ResumeStore, SAVE_INTERVAL_SECS};
 use crate::store::resume_cache::{ResumeCache, ResumeSwitch};
 
@@ -55,6 +56,8 @@ pub struct Session {
   attempting: RefCell<Option<PathBuf>>,
   /// Loads that failed in a row.
   failures: Cell<usize>,
+  /// Counts the opens; a folder listing that finishes after another open is dropped.
+  open_count: Cell<u64>,
   cache: RefCell<ResumeCache>,
   switch: RefCell<ResumeSwitch>,
 }
@@ -76,6 +79,7 @@ pub fn install(engine: &Rc<Engine>, split: &adw::OverlaySplitView) -> Rc<Session
       seek_save_pending: Cell::new(false),
       attempting: RefCell::new(None),
       failures: Cell::new(0),
+      open_count: Cell::new(0),
       cache: RefCell::new(ResumeCache::new(ResumeStore::default_path())),
       switch: RefCell::new(ResumeSwitch::new()),
     }
@@ -120,6 +124,15 @@ pub fn shutdown() {
 /// the next file loads.
 pub fn clear_resume() {
   with_session(|session| session.clear_resume());
+}
+
+/// FR-16: exactly one path that is a file (not a folder, not a subtitle), and the switch is on.
+fn folder_siblings_wanted(paths: &[PathBuf], items: &[PathBuf]) -> bool {
+  session_rules::wants_siblings(
+    paths.len(),
+    items.len(),
+    paths.first().is_some_and(|path| path.is_dir()),
+  ) && Config::load().load_folder_siblings
 }
 
 fn with_session(action: impl FnOnce(&Rc<Session>)) {
@@ -197,7 +210,7 @@ impl Session {
     self.switch.borrow_mut().enabled()
   }
 
-  fn open(&self, paths: &[PathBuf]) {
+  fn open(self: &Rc<Self>, paths: &[PathBuf]) {
     let items = media_files::expand(paths);
     if items.is_empty() {
       glib::g_debug!(
@@ -207,6 +220,7 @@ impl Session {
       );
       return;
     }
+    let siblings_of = folder_siblings_wanted(paths, &items).then(|| items[0].clone());
     {
       let mut playlist = self.playlist.borrow_mut();
       playlist.set_items(items);
@@ -216,7 +230,37 @@ impl Session {
         playlist.set_shuffle(true);
       }
     }
+    self.open_count.set(self.open_count.get() + 1);
     self.play_current();
+    if let Some(opened) = siblings_of {
+      self.queue_siblings(opened);
+    }
+  }
+
+  /// Lists the folder of `opened` on a worker thread, so playback has started already, and fills the playlist
+  /// around it when the listing returns (FR-16). A result that arrives after another open is dropped.
+  fn queue_siblings(self: &Rc<Self>, opened: PathBuf) {
+    let generation = self.open_count.get();
+    let session = Rc::downgrade(self);
+    glib::spawn_future_local(async move {
+      let path = opened.clone();
+      let listing = gtk::gio::spawn_blocking(move || media_files::siblings_of(&path)).await;
+      if let (Some(session), Ok(Some((items, index)))) = (session.upgrade(), listing) {
+        session.fill_siblings(generation, &opened, items, index);
+      }
+    });
+  }
+
+  /// Replaces the one-item list by the folder's files with the opened file still current; playback is untouched.
+  fn fill_siblings(&self, generation: u64, opened: &Path, items: Vec<PathBuf>, index: usize) {
+    let unchanged =
+      self.open_count.get() == generation && self.playlist.borrow().items() == [opened];
+    if !unchanged {
+      glib::g_debug!(LOG_DOMAIN, "folder listing of {} dropped", opened.display());
+      return;
+    }
+    self.playlist.borrow_mut().set_items_around(items, index);
+    self.refresh_panel();
   }
 
   fn request(&self, request: Request) {

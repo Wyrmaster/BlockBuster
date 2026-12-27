@@ -2,7 +2,7 @@
 
 [spec](spec.md) · [spec (readable)](spec-humanreadable.md) · [plan](plan.md) · [plan (readable)](plan-humanreadable.md) · [tasks](tasks.md) · [tasks (readable)](tasks-humanreadable.md)
 
-Status: Draft
+Status: In progress (FR-12 to FR-16 added, approved)
 
 Covers [FR-1](spec.md#fr-1-instant-seeking) to [FR-11](spec.md#fr-11-build-and-release).
 
@@ -143,6 +143,86 @@ and flip use `video-aspect-override`, `video-rotate`, `vf=hflip`/`vflip`.
   `GITHUB_RUN_NUMBER`, attach to the release.
 - No Docker (not a server project).
 
+## FR-12 Transport buttons ([T-42](tasks.md#t-42) to [T-45](tasks.md#t-45))
+`ui/controls.rs` gets the row Previous, Back 10 s, Play/Pause, Forward 10 s, Next, Stop. Every button calls the same
+`Action` the key does, so keys and buttons cannot drift apart: new actions `Stop` and `Seek(Direction, SeekStep::Button)`
+(fixed 10 s, not configurable) join the `Action` enum. Stop is handled in `ui/session.rs`: it saves the resume position,
+stops the engine, clears the current item (the playlist stays) and shows the start screen. Previous and Next are enabled
+from a new neighbour query on the playlist (`has_previous` / `has_next`, respecting repeat and shuffle); the same query
+makes MPRIS `CanGoNext` / `CanGoPrevious` accurate. At phone width `ui/adaptive.rs` hides Back, Forward and Stop and
+adds them to the existing overflow menu as `GAction`s. Buttons get accessible labels; tooltips come from
+`shortcut_label` (FR-13), so they show the user's keys.
+
+## FR-13 Customizable shortcuts ([T-37](tasks.md#t-37) to [T-41](tasks.md#t-41))
+- **Model (`keymap.rs`):** every `Action` gets a stable string id (`seek-forward-small`, `toggle-pause`, `stop`, ...) and a
+  label from one table `ACTIONS`, which also holds its default keys. `KeyCombo = (Key, Modifiers)` has a canonical text form
+  (`ctrl+shift+left`). `KeyMap` holds `KeyCombo -> Action` plus the reverse index, is built from the defaults and the stored
+  overrides, and `lookup` reads the active map (a process-wide cell, like the seek steps now). It also offers `conflict(combo)`,
+  `assign`, `swap`, `clear`, `reset` and `reserved(combo)` (Alt or Super combinations, bare modifiers, F1 help/F10 menu and
+  `Ctrl+Q`/`Ctrl+W` stay with the window system). Pure logic, unit tested without a display.
+- **Config (`store/config.rs`):** a `shortcuts` object with only the overrides, `{ "seek-forward-small": ["right", "d"] }`;
+  an empty list means cleared; a missing id means the default. The hand-written parser ignores unknown ids and unparsable keys
+  (defaults apply) and a damaged object never fails the load (AC-13.7). A `Config::default()` round trip keeps the file small.
+- **Dispatch (`ui/keys.rs`):** unchanged `GtkEventControllerKey`, but through `KeyMap`; changes in the preferences update the
+  map at once. Keys that live as GTK accelerators elsewhere (Open, Preferences, playlist panel) are listed in `ACTIONS` too
+  and registered from the map, so they are customizable the same way.
+- **Preferences (`ui/shortcuts_page.rs`, new):** an `AdwPreferencesPage` "Keyboard shortcuts" with one `AdwActionRow` per
+  action and group (Playback, Seeking, Audio, Subtitles, Window, Playlist). Activating a row opens a small `AdwDialog` that
+  captures the next key press (Escape cancels, Backspace clears); the key shows as an accelerator label. A taken key opens an
+  `AdwAlertDialog` "Used by <action>: Swap / Cancel". Each row has a reset icon; "Reset all" asks for confirmation. Several
+  keys per action: the row holds a suffix list with an add (+) and remove (x) button per key.
+- **Display of keys:** `shortcut_label(action)` returns the first key as a GTK accelerator label; tooltips, the right-click
+  menu and the shortcut overview call it (AC-13.9).
+
+## FR-14 Debian package ([T-46](tasks.md#t-46) to [T-49](tasks.md#t-49))
+- **Target:** amd64 on Debian 13 (trixie: GTK 4.18, libadwaita 1.7, libmpv 0.40, rustc 1.85) and Ubuntu 25.04+; Debian 12
+  keeps the Flatpak. The code currently builds against GTK 4.24 / libadwaita 1.10 (`v4_24`, `v1_10` features of the crates).
+  **Spike first (T-46):** build on a trixie container, find every API above GTK 4.18 / libadwaita 1.7, and gate it behind the
+  crate features (a cargo feature `newer-gtk`, on for Flatpak and Fedora, off for the `.deb`) with a fallback that keeps the
+  behaviour. If a fallback would change the behaviour a user sees, it goes to the user before it is done.
+- **Recipe:** `packaging/debian/` holds the `debian/` directory (native format `3.0 (native)`, `control`, `rules`, `changelog`
+  template, `copyright` MIT, `install`, `postinst`/`postrm` that only refresh the icon, desktop and MIME caches).
+  `debian/rules` runs `cargo build --release --locked` with the vendored sources already used for the Flatpak
+  (`packaging/flatpak/cargo-sources.json` is turned into a `vendor/` directory by `tools/`, so the build is offline) and
+  installs binary, desktop file, icon, metainfo. `dpkg-shlibdeps` computes `Depends`; `libavcodec` from Debian decodes
+  H.264 and HEVC without an extra package.
+- **Version:** from the tag plus the CI run number, `1.1.0.<run>` (`tools/deb-version.sh`); the changelog is generated, never
+  hand edited.
+- **Local build:** `tools/deb-build.sh` runs the build in a `debian:trixie` container with podman (build dir under
+  `~/.cache`, not `/tmp`).
+- **CI:** `release.yml` gets a `deb` job (container `debian:trixie`, apt build dependencies, `tools/deb-build.sh --ci`)
+  that uploads the `.deb` as an artifact; the existing `release` job attaches Flatpak and `.deb`. `ci.yml` also builds the
+  `.deb` on pushes to `main`, so a break shows before a tag.
+- **Check:** a clean `debian:trixie` container installs the `.deb` with `apt install ./...`, `ldd` shows no missing library,
+  `desktop-file-validate`/`appstreamcli validate` pass, the app starts headless (mutter harness inside the container) and
+  `apt remove`/`purge` leaves nothing but user data (AC-14.2 to AC-14.4).
+
+## FR-15 Manual ([T-50](tasks.md#t-50), [T-51](tasks.md#t-51))
+The README gets a "Manual" section written last, from the finished program. Sections: starting videos (command line,
+folders, hand-over to the running window, double-click, Open With, drag and drop), default app for videos (GNOME Settings
+and `xdg-mime` for the `.deb`; the Flatpak's exported desktop file for the Flatpak), control bar, seek bar and preview,
+playlist, tracks and subtitles, resume, preferences, loudness, hardware decoding, known limits. The key table sits between
+`<!-- keys:start -->` and `<!-- keys:end -->` and is generated from `ACTIONS`; a unit test (`readme_key_table_is_current`)
+fails when README and code differ (AC-15.4). The Debian section (AC-14.6) lists apt build dependencies and the supported
+releases.
+
+## FR-16 Folder siblings ([T-53](tasks.md#t-53) to [T-55](tasks.md#t-55))
+- **Logic (`media_files.rs`, no GTK):** `siblings_of(path) -> Option<(Vec<PathBuf>, usize)>` lists the parent directory with
+  the existing `expand`/`is_media`/`natural_cmp` rules (no subfolders, no hidden files), keeps the opened file even if the
+  filter would drop it, and returns the ordered list and the index of the opened file. A read error or a vanished parent
+  returns `None`, so the caller falls back to the single file (AC-16.6).
+- **Open path (`ui/session.rs`):** all single-file entry points (command line, `connect_open`, second-start hand-over, Open
+  files dialog) already end in the same function that builds the playlist; the rule "exactly one file, not a folder, setting
+  on" sits there, so it cannot differ between entry points. The playlist is created with the siblings and the start index.
+  Playback starts on the opened file before the listing finishes: the file is loaded first, the listing runs on a worker
+  thread (`gio::spawn_blocking`) and the playlist is filled in on the main context when it returns (AC-16.7); a result
+  that arrives after the user opened something else is dropped.
+- **Config and preferences:** `Config::load_folder_siblings: bool`, default `true` (`load_folder_siblings` key); a switch row
+  in the existing General group, title "Load other videos from the same folder", subtitle "Opening one video queues the other
+  videos of its folder."
+- **Flatpak:** a file chosen through the portal outside the allowed folders lists nothing; this is the known limit already
+  documented for subtitles and is named in the manual.
+
 ## Tests
 - Unit tests: coalescer, keymap, playlist (repeat/shuffle/next/prev), resume rules, time formatting, thumbnail buckets,
   config round trip and corrupt-file recovery.
@@ -173,3 +253,6 @@ and flip use `video-aspect-override`, `video-rotate`, `vf=hflip`/`vflip`.
 - mpv-devel comes from RPM Fusion; if it is not enabled on the machine, [T-1](tasks.md#t-1) enables it.
 - MPRIS crate and the GLib loop (see above).
 - Wayland has no always-on-top; AC-10.1 is best effort by design.
+- The code uses GTK 4.24 and libadwaita 1.10 APIs; the `.deb` for Debian 13 (GTK 4.18, libadwaita 1.7) may need fallbacks (spike T-46 first).
+- Customizable keys: conflicts with keys GTK or the compositor reserve; the reserved list and the Swap dialog cover it.
+- The `.deb` build must run offline from vendored crates, or CI network access becomes a dependency.

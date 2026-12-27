@@ -2,6 +2,7 @@
 //! types. A folder contributes its media files (not its subfolders) in natural order, so `ep2` comes before `ep10`.
 
 use std::cmp::Ordering;
+use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
 use crate::player::subtitle_files;
@@ -49,6 +50,48 @@ fn folder_files(folder: &Path) -> Vec<PathBuf> {
     .collect();
   files.sort_by(|a, b| natural_cmp(&name_of(a), &name_of(b)));
   files
+}
+
+/// The playable files next to `path` in natural order, and the index of `path` in them (T-53, FR-16). Like a folder
+/// given to `expand`: no subfolders, no hidden files, only media. The opened file is always part of the list, once,
+/// even when those rules would drop it. `None` when the folder cannot be read, so the caller plays the single file.
+pub fn siblings_of(path: &Path) -> Option<(Vec<PathBuf>, usize)> {
+  let opened_name = path.file_name()?;
+  let mut entries = listed_siblings(path.parent()?, opened_name)?;
+  entries.sort_by(|(a, path_a), (b, path_b)| {
+    natural_cmp(a, b).then_with(|| path_a.file_name().cmp(&path_b.file_name()))
+  });
+  let key = name_of(path);
+  let index = entries.partition_point(|(name, _)| natural_cmp(name, &key) == Ordering::Less);
+  entries.insert(index, (key, path.to_path_buf()));
+  Some((entries.into_iter().map(|(_, path)| path).collect(), index))
+}
+
+/// The listed files of `folder` except the one called `skip`, each with its name as the sort key.
+fn listed_siblings(folder: &Path, skip: &OsStr) -> Option<Vec<(String, PathBuf)>> {
+  let folder = if folder.as_os_str().is_empty() {
+    Path::new(".")
+  } else {
+    folder
+  };
+  let entries = std::fs::read_dir(folder).ok()?;
+  Some(
+    entries
+      .filter_map(Result::ok)
+      .filter(|entry| entry.file_name() != skip)
+      .map(|entry| entry.path())
+      .filter(|candidate| is_listed(candidate))
+      .map(|candidate| (name_of(&candidate), candidate))
+      .collect(),
+  )
+}
+
+/// A sibling the list shows: a visible media file (symlinks count as what they point to).
+fn is_listed(path: &Path) -> bool {
+  let hidden = path
+    .file_name()
+    .is_some_and(|name| name.as_encoded_bytes().starts_with(b"."));
+  !hidden && is_media(path) && path.is_file()
 }
 
 fn name_of(path: &Path) -> String {
@@ -159,5 +202,138 @@ mod tests {
   #[test]
   fn a_missing_folder_gives_nothing() {
     assert!(folder_files(Path::new("/nonexistent/bb")).is_empty());
+  }
+
+  fn touch(dir: &Path, name: impl AsRef<std::ffi::OsStr>) -> PathBuf {
+    let path = dir.join(name.as_ref());
+    std::fs::write(&path, b"").unwrap();
+    path
+  }
+
+  #[test]
+  fn siblings_are_in_natural_order_with_the_opened_index() {
+    let dir = scratch("sib-order");
+    for name in ["ep10.mkv", "ep1.mkv", "ep2.mkv"] {
+      touch(&dir, name);
+    }
+    let (list, index) = siblings_of(&dir.join("ep2.mkv")).unwrap();
+    assert_eq!(names(&list), ["ep1.mkv", "ep2.mkv", "ep10.mkv"]);
+    assert_eq!(index, 1);
+    let _ = std::fs::remove_dir_all(&dir);
+  }
+
+  #[test]
+  fn siblings_skip_hidden_files_other_extensions_and_subfolders() {
+    let dir = scratch("sib-filter");
+    for name in ["a.mkv", ".hidden.mkv", "notes.txt", "a.srt", "b.mp4"] {
+      touch(&dir, name);
+    }
+    std::fs::create_dir(dir.join("c.mkv")).unwrap();
+    std::fs::create_dir(dir.join("sub")).unwrap();
+    touch(&dir.join("sub"), "d.mkv");
+    let (list, index) = siblings_of(&dir.join("a.mkv")).unwrap();
+    assert_eq!(names(&list), ["a.mkv", "b.mp4"]);
+    assert_eq!(index, 0);
+    let _ = std::fs::remove_dir_all(&dir);
+  }
+
+  #[test]
+  fn the_opened_file_stays_even_when_the_filter_would_drop_it() {
+    let dir = scratch("sib-kept");
+    for name in ["a.mkv", "c.mkv", "b.xyz", ".b2.mkv"] {
+      touch(&dir, name);
+    }
+    for name in ["b.xyz", ".b2.mkv"] {
+      let (list, index) = siblings_of(&dir.join(name)).unwrap();
+      assert_eq!(list[index], dir.join(name));
+      assert_eq!(
+        list.iter().filter(|item| **item == dir.join(name)).count(),
+        1
+      );
+      assert_eq!(list.len(), 3);
+    }
+    let (list, _) = siblings_of(&dir.join("a.mkv")).unwrap();
+    assert_eq!(names(&list), ["a.mkv", "c.mkv"]);
+    let _ = std::fs::remove_dir_all(&dir);
+  }
+
+  #[test]
+  fn a_vanished_opened_file_is_still_listed_but_a_vanished_folder_gives_none() {
+    let dir = scratch("sib-gone");
+    touch(&dir, "a.mkv");
+    let (list, index) = siblings_of(&dir.join("gone.mkv")).unwrap();
+    assert_eq!(names(&list), ["a.mkv", "gone.mkv"]);
+    assert_eq!(index, 1);
+    assert!(siblings_of(Path::new("/nonexistent/bb/a.mkv")).is_none());
+    assert!(siblings_of(Path::new("/")).is_none());
+    let _ = std::fs::remove_dir_all(&dir);
+  }
+
+  #[test]
+  fn a_relative_path_without_folder_lists_the_current_directory_once() {
+    let (list, index) = siblings_of(Path::new("Cargo.toml")).unwrap();
+    assert_eq!(list, [PathBuf::from("Cargo.toml")]);
+    assert_eq!(index, 0);
+  }
+
+  #[test]
+  fn siblings_follow_symlinks_to_files_but_not_to_folders() {
+    let dir = scratch("sib-links");
+    let target = touch(&dir, "real.mkv");
+    std::os::unix::fs::symlink(&target, dir.join("link.mkv")).unwrap();
+    std::os::unix::fs::symlink(dir.join("missing.mkv"), dir.join("dead.mkv")).unwrap();
+    std::fs::create_dir(dir.join("folder")).unwrap();
+    std::os::unix::fs::symlink(dir.join("folder"), dir.join("dirlink.mkv")).unwrap();
+    let (list, _) = siblings_of(&target).unwrap();
+    assert_eq!(names(&list), ["link.mkv", "real.mkv"]);
+    let _ = std::fs::remove_dir_all(&dir);
+  }
+
+  #[test]
+  fn odd_names_are_listed_including_non_utf8() {
+    use std::os::unix::ffi::OsStrExt;
+    let dir = scratch("sib-odd");
+    touch(&dir, "my film (1).mkv");
+    touch(&dir, "Übung ö 日本語.mp4");
+    touch(&dir, "a\u{1}b.mkv");
+    let raw = touch(&dir, std::ffi::OsStr::from_bytes(b"bad\xff\xfe.mkv"));
+    touch(&dir, std::ffi::OsStr::from_bytes(b"bad\xfd.mkv"));
+    let (list, index) = siblings_of(&raw).unwrap();
+    assert_eq!(list.len(), 5);
+    assert_eq!(list[index], raw);
+    let mut unique = list.clone();
+    unique.dedup();
+    assert_eq!(unique.len(), 5);
+    let _ = std::fs::remove_dir_all(&dir);
+  }
+
+  #[test]
+  fn an_unreadable_folder_gives_none() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = scratch("sib-denied");
+    let file = touch(&dir, "a.mkv");
+    std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o000)).unwrap();
+    let readable = std::fs::read_dir(&dir).is_ok(); // root ignores the mode
+    let result = siblings_of(&file);
+    std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o755)).unwrap();
+    if !readable {
+      assert!(result.is_none());
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+  }
+
+  #[test]
+  fn a_folder_of_5000_files_is_listed_quickly() {
+    let dir = scratch("sib-many");
+    for number in 0..5000 {
+      touch(&dir, format!("clip{number}.mkv"));
+    }
+    let started = std::time::Instant::now();
+    let (list, index) = siblings_of(&dir.join("clip2500.mkv")).unwrap();
+    assert!(started.elapsed() < std::time::Duration::from_secs(1));
+    assert_eq!(list.len(), 5000);
+    assert_eq!(index, 2500);
+    assert_eq!(name_of(&list[4999]), "clip4999.mkv");
+    let _ = std::fs::remove_dir_all(&dir);
   }
 }

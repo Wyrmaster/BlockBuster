@@ -96,6 +96,22 @@ impl Playlist {
     self.rebuild_order(if self.items.is_empty() { None } else { Some(0) });
   }
 
+  /// Replaces the list and makes the item at `current` the current one (the first of the play order with shuffle).
+  /// Out of range keeps the first item current.
+  pub fn set_items_around(&mut self, items: Vec<PathBuf>, current: usize) {
+    self.items = items;
+    let current = if current < self.items.len() {
+      current
+    } else {
+      0
+    };
+    self.rebuild_order(if self.items.is_empty() {
+      None
+    } else {
+      Some(current)
+    });
+  }
+
   /// Appends items; the current item stays. The first items added to an empty list become current. With shuffle the
   /// new items go to random places after the current one, so the played history stays intact.
   #[allow(dead_code, reason = "used by the media drop in T-28")]
@@ -324,6 +340,28 @@ mod tests {
     let mut order = playlist.order.clone();
     order.sort_unstable();
     order == (0..playlist.len()).collect::<Vec<_>>()
+  }
+
+  #[test]
+  fn replacing_around_a_current_item_keeps_it_current() {
+    for shuffle in [false, true] {
+      let mut playlist = list(1);
+      playlist.set_shuffle(shuffle);
+      playlist.set_items_around(
+        (0..5).map(|i| PathBuf::from(format!("{i}.mkv"))).collect(),
+        3,
+      );
+      assert_eq!(playlist.current_index(), Some(3));
+      assert!(is_permutation(&playlist));
+      if !shuffle {
+        assert_eq!(name(playlist.next()), Some("4.mkv".to_string()));
+        assert_eq!(name(playlist.previous()), Some("3.mkv".to_string()));
+        assert_eq!(name(playlist.previous()), Some("2.mkv".to_string()));
+      }
+    }
+    let mut playlist = list(2);
+    playlist.set_items_around(vec![PathBuf::from("a.mkv")], 9);
+    assert_eq!(playlist.current_index(), Some(0));
   }
 
   fn name(path: Option<&Path>) -> Option<String> {

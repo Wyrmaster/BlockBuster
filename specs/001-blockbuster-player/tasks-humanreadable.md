@@ -2,9 +2,9 @@
 
 [spec](spec.md) · [spec (readable)](spec-humanreadable.md) · [plan](plan.md) · [plan (readable)](plan-humanreadable.md) · [tasks](tasks.md) · [tasks (readable)](tasks-humanreadable.md)
 
-Status: Draft
+Status: In progress (Steps 10 to 15 added, approved)
 
-Progress: 4 / 36
+Progress: 38 / 56
 
 
 ## Step 1: Setup (3 / 3)
@@ -69,3 +69,36 @@ Progress: 4 / 36
 - [x] **T-34** A version tag builds the release automatically ([details](tasks.md#t-34))
 - [x] **T-35** Write the README ([details](tasks.md#t-35))
 - [x] **T-36** Final test on your machine against all criteria ([details](tasks.md#t-36))
+
+## Step 10: Customizable keys (0 / 5)
+- [ ] **T-37** One table of all actions with their default keys, and the rules for assigning, swapping and refusing keys ([details](tasks.md#t-37))
+- [ ] **T-38** Save only your changes in the config file; a damaged entry falls back to the default ([details](tasks.md#t-38))
+- [ ] **T-39** The window uses that table and changes apply at once ([details](tasks.md#t-39))
+- [ ] **T-40** "Keyboard shortcuts" page in the preferences with capture, Swap/Cancel and reset ([details](tasks.md#t-40))
+- [ ] **T-41** Tooltips and menus show your keys ([details](tasks.md#t-41))
+
+## Step 11: Transport buttons (0 / 4)
+- [ ] **T-42** New actions Stop and 10 s seek, and Stop returning to the start screen ([details](tasks.md#t-42))
+- [ ] **T-43** The playlist can tell whether there is a previous or next item ([details](tasks.md#t-43))
+- [ ] **T-44** The six buttons in the control bar with tooltips and states ([details](tasks.md#t-44))
+- [ ] **T-45** Narrow windows move three buttons into the menu; test at both sizes ([details](tasks.md#t-45))
+
+## Step 12: Debian package (0 / 4)
+- [ ] **T-46** Check build on Debian 13 and fallbacks for newer GTK parts ([details](tasks.md#t-46))
+- [ ] **T-47** The `.deb` recipe and a local build script ([details](tasks.md#t-47))
+- [ ] **T-48** GitHub builds the `.deb` on a tag and attaches it to the release ([details](tasks.md#t-48))
+- [ ] **T-49** Install, start and remove it in a clean Debian 13 container ([details](tasks.md#t-49))
+
+## Step 13: Manual and release (0 / 3)
+- [ ] **T-50** The manual in the README with a key table checked against the program ([details](tasks.md#t-50))
+- [ ] **T-51** README section for Debian ([details](tasks.md#t-51))
+- [ ] **T-52** Acceptance run, regression, release notes for 1.1.0 ([details](tasks.md#t-52))
+
+## Step 14: Folder siblings (2 / 3)
+- [x] **T-53** Find the other videos of the opened file's folder, in natural order ([details](tasks.md#t-53))
+- [x] **T-54** Opening one video queues them, with a preferences switch that is on by default ([details](tasks.md#t-54))
+- [ ] **T-55** Test it with one file, several files, a folder, the switch off, a huge folder and an unreadable folder ([details](tasks.md#t-55))
+
+## Step 15: Track keys (0 / 1)
+- [ ] **T-56** Keys for subtitles on/off, next subtitle track and next audio track, with a message naming the track ([details](tasks.md#t-56))
+

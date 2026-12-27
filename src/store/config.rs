@@ -24,6 +24,7 @@ const HWDEC: &str = "hwdec";
 const SUBTITLE_SIZE: &str = "subtitle_size_percent";
 const RESUME: &str = "resume";
 const NORMALIZE: &str = "normalize_loudness";
+const FOLDER_SIBLINGS: &str = "load_folder_siblings";
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Config {
@@ -35,6 +36,8 @@ pub struct Config {
   pub resume: bool,
   /// Even out loud and quiet parts and lift quiet files (`dynaudnorm`); on by default, it changes the dynamics.
   pub normalize_loudness: bool,
+  /// Opening one video queues the other videos of its folder (FR-16).
+  pub load_folder_siblings: bool,
 }
 
 impl Default for Config {
@@ -45,6 +48,7 @@ impl Default for Config {
       subtitles: SubtitleSettings::default(),
       resume: true,
       normalize_loudness: true,
+      load_folder_siblings: true,
     }
   }
 }
@@ -127,6 +131,10 @@ impl Config {
         Some(Json::Bool(flag)) => *flag,
         _ => defaults.normalize_loudness,
       },
+      load_folder_siblings: match root.get(FOLDER_SIBLINGS) {
+        Some(Json::Bool(flag)) => *flag,
+        _ => defaults.load_folder_siblings,
+      },
     }
   }
 
@@ -151,6 +159,10 @@ impl Config {
       ),
       (RESUME.to_string(), Json::Bool(self.resume)),
       (NORMALIZE.to_string(), Json::Bool(self.normalize_loudness)),
+      (
+        FOLDER_SIBLINGS.to_string(),
+        Json::Bool(self.load_folder_siblings),
+      ),
     ];
     if let Some(hwdec) = self.hwdec {
       members.push((HWDEC.to_string(), Json::Str(hwdec.name().to_string())));
@@ -185,6 +197,7 @@ mod tests {
       subtitles: SubtitleSettings::new(150),
       resume: false,
       normalize_loudness: false,
+      load_folder_siblings: false,
     }
   }
 
@@ -203,6 +216,7 @@ mod tests {
     assert_eq!(config.hwdec, None);
     assert!(config.resume);
     assert!(config.normalize_loudness);
+    assert!(config.load_folder_siblings);
   }
 
   #[test]
@@ -288,6 +302,26 @@ mod tests {
     assert_eq!(config.subtitles, SubtitleSettings::default());
     assert!(config.resume);
     assert!(path.exists());
+  }
+
+  #[test]
+  fn the_folder_siblings_switch_defaults_on_and_keeps_its_value() {
+    let path = tempdir("siblings").join(FILE_NAME);
+    for (text, expected) in [
+      (r#"{"resume":false}"#, true),
+      (r#"{"load_folder_siblings":"no"}"#, true),
+      (r#"{"load_folder_siblings":false}"#, false),
+      (r#"{"load_folder_siblings":true}"#, true),
+    ] {
+      fs::write(&path, text).unwrap();
+      assert_eq!(Config::load_from(&path).load_folder_siblings, expected);
+    }
+    let off = Config {
+      load_folder_siblings: false,
+      ..Config::default()
+    };
+    off.save_to(&path).unwrap();
+    assert!(!Config::load_from(&path).load_folder_siblings);
   }
 
   #[test]

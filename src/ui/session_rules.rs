@@ -109,6 +109,11 @@ pub fn key_text(path: &Path) -> String {
   key
 }
 
+/// FR-16: the folder of an opened video is queued only for exactly one opened path that is a file and plays.
+pub fn wants_siblings(path_count: usize, item_count: usize, is_folder: bool) -> bool {
+  path_count == 1 && item_count == 1 && !is_folder
+}
+
 /// The item a shuffled list starts with, drawn from `seed` (any value; it is mixed first).
 pub fn random_start(len: usize, seed: u64) -> usize {
   if len == 0 {
@@ -217,6 +222,14 @@ mod tests {
     assert_ne!(key_text(Path::new(one)), key_text(Path::new(two)));
     // A real file whose name looks like an encoded key is a different key.
     assert_ne!(key_text(Path::new(one)), key_text(Path::new("/a/%FF.mkv")));
+  }
+
+  #[test]
+  fn only_one_opened_file_queues_its_folder() {
+    assert!(wants_siblings(1, 1, false));
+    assert!(!wants_siblings(2, 2, false));
+    assert!(!wants_siblings(1, 5, true));
+    assert!(!wants_siblings(1, 0, false));
   }
 
   #[test]

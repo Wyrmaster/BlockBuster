@@ -46,6 +46,7 @@ pub fn show(parent: &adw::ApplicationWindow, engine: &Rc<Engine>) {
   page.add(&seek_group(&config));
   page.add(&playback_group(&config, engine));
   page.add(&resume_group(&config));
+  page.add(&general_group(&config));
   let dialog = adw::PreferencesDialog::builder()
     .title("Preferences")
     .search_enabled(false)
@@ -200,6 +201,20 @@ fn resume_group(config: &Config) -> adw::PreferencesGroup {
   });
   group.add(&switch);
   group.add(&clear_row());
+  group
+}
+
+fn general_group(config: &Config) -> adw::PreferencesGroup {
+  let group = adw::PreferencesGroup::builder().title("General").build();
+  let switch = adw::SwitchRow::builder()
+    .title("Load other videos from the same folder")
+    .subtitle("Opening one video queues the other videos of its folder.")
+    .active(config.load_folder_siblings)
+    .build();
+  switch.connect_active_notify(move |row| {
+    update(|config| config.load_folder_siblings = row.is_active());
+  });
+  group.add(&switch);
   group
 }
 
