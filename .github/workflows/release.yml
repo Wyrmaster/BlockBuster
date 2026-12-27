@@ -21,25 +21,40 @@ jobs:
     container:
       image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-51
       options: --privileged
-      # The root disk of the runner is too small for the GNOME 51 SDK, its locale, the codecs, the Rust extension and
-      # the build ("Delta requires 1.8 GB free space"). The runner's second disk is mounted at /mnt (about 70 GB), so
-      # the Flatpak installation and the build cache live there.
+      # The runner's disk (about 72 GB, /mnt is the same device) is nearly full with preinstalled toolchains, and the
+      # GNOME 51 SDK, its locale, the codecs and the build need 10 to 15 GB ("Delta requires 1.8 GB free space").
+      # These host directories are mounted into the container so that the first step can delete their contents,
+      # which frees the host disk; nothing of the build needs them.
       volumes:
-        - /mnt:/mnt
-    env:
-      FLATPAK_USER_DIR: /mnt/flatpak/user
-      BLOCKBUSTER_FLATPAK_WORK: /mnt/flatpak/work
+        - /usr/local/lib/android:/usr/local/lib/android
+        - /usr/share/dotnet:/usr/share/dotnet
+        - /opt/hostedtoolcache:/opt/hostedtoolcache
+        - /opt/ghc:/opt/ghc
+        - /usr/local/.ghcup:/usr/local/.ghcup
+        - /usr/local/share/boost:/usr/local/share/boost
+        - /usr/share/swift:/usr/share/swift
     steps:
+      - name: Free disk space
+        run: |
+          echo "Before:"
+          df -h /
+          for dir in /usr/local/lib/android /usr/share/dotnet /opt/hostedtoolcache /opt/ghc /usr/local/.ghcup \
+            /usr/local/share/boost /usr/share/swift; do
+            find "$dir" -mindepth 1 -delete 2> /dev/null || true
+          done
+          echo "After:"
+          df -h /
+          free_kb="$(df --output=avail / | tail -n 1)"
+          if [ "$free_kb" -lt 15000000 ]; then
+            echo "less than 15 GB free after cleaning; the build would run out of disk" >&2
+            exit 1
+          fi
+
       - name: Check out
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
           fetch-tags: true
-
-      - name: Prepare the build disk
-        run: |
-          mkdir -p "$FLATPAK_USER_DIR" "$BLOCKBUSTER_FLATPAK_WORK"
-          df -h / /mnt
 
       - name: Add the Flathub remote
         run: flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
