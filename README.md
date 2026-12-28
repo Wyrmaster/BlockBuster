@@ -246,6 +246,34 @@ Pushing a version tag `vMAJOR.MINOR.PATCH` makes the Release workflow build the 
 with `flatpak install --user blockbuster-*.flatpak`; the bundle names the Flathub runtime repository, so the GNOME 51
 runtime is fetched automatically (after the `flatpak remote-add` step above if Flathub is not set up yet).
 
+## Fedora
+
+Any current Fedora (Workstation or Silverblue). The Flatpak is the recommended install: it brings its own codecs (H.264 and HEVC through the
+`codecs-extra` extension) and a Mesa build with hardware decoding, which the Fedora host packages do not have.
+
+```sh
+sudo dnf install flatpak
+flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+```
+
+Download `blockbuster-vMAJOR.MINOR.PATCH.<run>.x86_64.flatpak` from the
+[latest release](https://github.com/Wyrmaster/BlockBuster/releases/latest) and install it. The GNOME 51 runtime and
+the codecs extension are fetched from Flathub automatically:
+
+```sh
+flatpak install --user blockbuster-*.flatpak
+flatpak run io.github.wyrmaster.BlockBuster some-video.mkv
+```
+
+BlockBuster then appears in the application grid and in "Open With" for videos. To make it the default app, see
+"Default app for videos" above. Update by installing the newer bundle the same way; remove it with
+`flatpak uninstall io.github.wyrmaster.BlockBuster` (add `--delete-data` to also delete the saved positions and
+settings).
+
+To build and install from source instead (Fedora 45 or newer; a native build with the host's Mesa, which decodes AV1 only), follow
+"Building and running" above and finish with `sudo bash tools/install-data.sh` for the menu entry and icons. To build
+the Flatpak yourself, see "Flatpak" above.
+
 ## Debian and Ubuntu
 
 The release has a `.deb` for amd64 next to the Flatpak. It needs Debian 13 (trixie) or Ubuntu 25.04 or newer. Debian 12
