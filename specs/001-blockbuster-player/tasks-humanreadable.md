@@ -4,7 +4,7 @@
 
 Status: In progress (Steps 10 to 16 approved, Step 16 on 2026-12-28)
 
-Progress: 59 / 60
+Progress: 60 / 60
 
 
 ## Step 1: Setup (3 / 3)
@@ -89,10 +89,10 @@ Progress: 59 / 60
 - [x] **T-48** GitHub builds the `.deb` on a tag and attaches it to the release ([details](tasks.md#t-48)) (CI proof comes after the push)
 - [x] **T-49** Install, start and remove it in a clean Debian 13 container ([details](tasks.md#t-49))
 
-## Step 13: Manual and release (2 / 3)
+## Step 13: Manual and release (3 / 3)
 - [x] **T-50** The manual in the README with a key table checked against the program ([details](tasks.md#t-50))
 - [x] **T-51** README section for Debian ([details](tasks.md#t-51))
-- [ ] **T-52** Acceptance run, regression, release notes for 1.1.0 ([details](tasks.md#t-52))
+- [x] **T-52** Acceptance run, regression, release notes for 1.1.0 ([details](tasks.md#t-52))
 
 ## Step 14: Folder siblings (3 / 3)
 - [x] **T-53** Find the other videos of the opened file's folder, in natural order ([details](tasks.md#t-53))
