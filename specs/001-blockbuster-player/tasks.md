@@ -102,7 +102,7 @@ Order: T-37 first (T-42 adds actions to its table). Steps 10, 11 and 12 can run 
 
 - [x] <a id="t-53"></a>**T-53** `media_files::siblings_of`: list the folder of the opened file (no subfolders, no hidden files, natural order, opened file kept and indexed, read errors give `None`); unit tests including odd names and unreadable folders ([FR-16](spec.md#fr-16-load-the-other-videos-of-the-folder), [AC-16.1](spec.md#ac-16-1), [AC-16.5](spec.md#ac-16-5), [AC-16.6](spec.md#ac-16-6))
 - [x] <a id="t-54"></a>**T-54** Open path: exactly one file and the setting on builds the playlist from the siblings with the opened file current, listing in the background so playback starts at once; config key `load_folder_siblings` (default on) and the preferences switch with its explanation ([FR-16](spec.md#fr-16-load-the-other-videos-of-the-folder), [AC-16.1](spec.md#ac-16-1), [AC-16.2](spec.md#ac-16-2), [AC-16.3](spec.md#ac-16-3), [AC-16.4](spec.md#ac-16-4), [AC-16.7](spec.md#ac-16-7), [AC-16.8](spec.md#ac-16-8))
-- [ ] <a id="t-55"></a>**T-55** GUI scenario: one file, several files, folder, switch off, 5,000-file folder, unreadable folder, second-start hand-over; the manual (T-50) and acceptance (T-52) cover FR-16 ([FR-16](spec.md#fr-16-load-the-other-videos-of-the-folder), [AC-16.1](spec.md#ac-16-1), [AC-16.2](spec.md#ac-16-2), [AC-16.7](spec.md#ac-16-7))
+- [x] <a id="t-55"></a>**T-55** GUI scenario: one file, several files, folder, switch off, 5,000-file folder, unreadable folder, second-start hand-over; the manual (T-50) and acceptance (T-52) cover FR-16 ([FR-16](spec.md#fr-16-load-the-other-videos-of-the-folder), [AC-16.1](spec.md#ac-16-1), [AC-16.2](spec.md#ac-16-2), [AC-16.7](spec.md#ac-16-7))
 
 ## Step 15: Track keys
 

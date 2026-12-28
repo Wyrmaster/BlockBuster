@@ -4,7 +4,7 @@
 
 Status: In progress (Steps 10 to 16 approved, Step 16 on 2026-12-28)
 
-Progress: 57 / 60
+Progress: 58 / 60
 
 
 ## Step 1: Setup (3 / 3)
@@ -94,10 +94,10 @@ Progress: 57 / 60
 - [x] **T-51** README section for Debian ([details](tasks.md#t-51))
 - [ ] **T-52** Acceptance run, regression, release notes for 1.1.0 ([details](tasks.md#t-52))
 
-## Step 14: Folder siblings (2 / 3)
+## Step 14: Folder siblings (3 / 3)
 - [x] **T-53** Find the other videos of the opened file's folder, in natural order ([details](tasks.md#t-53))
 - [x] **T-54** Opening one video queues them, with a preferences switch that is on by default ([details](tasks.md#t-54))
-- [ ] **T-55** Test it with one file, several files, a folder, the switch off, a huge folder and an unreadable folder ([details](tasks.md#t-55))
+- [x] **T-55** Test it with one file, several files, a folder, the switch off, a huge folder and an unreadable folder ([details](tasks.md#t-55))
 
 ## Step 15: Track keys (1 / 1)
 - [x] **T-56** Keys for subtitles on/off, next subtitle track and next audio track, with a message naming the track ([details](tasks.md#t-56))
