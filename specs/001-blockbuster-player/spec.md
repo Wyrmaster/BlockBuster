@@ -143,25 +143,25 @@ menu.
 The preferences get a "Keyboard shortcuts" page that lists every action with its key. Clicking a key row waits for the
 new key; Escape cancels. Mouse actions are not part of this.
 
-- [ ] <a id="ac-13-1"></a>**AC-13.1** The preferences list every keyboard action (all actions of FR-2 plus the transport buttons of FR-12) with its current key
-- [ ] <a id="ac-13-2"></a>**AC-13.2** Choosing a row and pressing a key assigns it; Escape cancels; Backspace clears the key of that action
-- [ ] <a id="ac-13-3"></a>**AC-13.3** An action can have more than one key; adding and removing keys works per action
-- [ ] <a id="ac-13-4"></a>**AC-13.4** If the key is already used by another action, the dialog names that action and offers Swap or Cancel; nothing is changed without a choice
-- [ ] <a id="ac-13-5"></a>**AC-13.5** Each action has a "Reset" button, and the page has "Reset all" (with a confirmation); defaults are those of FR-2
-- [ ] <a id="ac-13-6"></a>**AC-13.6** Changes apply at once without restart, are saved in the config file, and survive restarts
-- [ ] <a id="ac-13-7"></a>**AC-13.7** A damaged or unknown entry in the config file is ignored with the default used instead; the player never fails to start because of it
-- [ ] <a id="ac-13-8"></a>**AC-13.8** Keys that a text field needs (typing in a dialog) and the system keys (for example Alt+F4) cannot break the player; reserved keys are refused with a message
-- [ ] <a id="ac-13-9"></a>**AC-13.9** Tooltips, the right-click menu and the shortcut overview show the current keys, not the defaults
+- [x] <a id="ac-13-1"></a>**AC-13.1** The preferences list every keyboard action (all actions of FR-2 plus the transport buttons of FR-12) with its current key
+- [x] <a id="ac-13-2"></a>**AC-13.2** Choosing a row and pressing a key assigns it; Escape cancels; Backspace clears the key of that action
+- [x] <a id="ac-13-3"></a>**AC-13.3** An action can have more than one key; adding and removing keys works per action
+- [x] <a id="ac-13-4"></a>**AC-13.4** If the key is already used by another action, the dialog names that action and offers Swap or Cancel; nothing is changed without a choice
+- [x] <a id="ac-13-5"></a>**AC-13.5** Each action has a "Reset" button, and the page has "Reset all" (with a confirmation); defaults are those of FR-2
+- [x] <a id="ac-13-6"></a>**AC-13.6** Changes apply at once without restart, are saved in the config file, and survive restarts
+- [x] <a id="ac-13-7"></a>**AC-13.7** A damaged or unknown entry in the config file is ignored with the default used instead; the player never fails to start because of it
+- [x] <a id="ac-13-8"></a>**AC-13.8** Keys that a text field needs (typing in a dialog) and the system keys (for example Alt+F4) cannot break the player; reserved keys are refused with a message
+- [x] <a id="ac-13-9"></a>**AC-13.9** Tooltips, the right-click menu and the shortcut overview show the current keys, not the defaults
 
 ### FR-14 Install on Debian
 The release carries a `.deb` package next to the Flatpak. Debian 13 (trixie) and Ubuntu 25.04 or newer install it with
 `apt`; older systems (Debian 12) use the Flatpak, which needs no newer libraries.
 
 - [ ] <a id="ac-14-1"></a>**AC-14.1** CI builds a `.deb` for amd64 on Debian 13 when a version tag is pushed and attaches it to the release; its version comes from the tag with the CI build number
-- [ ] <a id="ac-14-2"></a>**AC-14.2** `apt install ./blockbuster_*.deb` on a clean Debian 13 installs the player with all dependencies from the Debian repositories and the application starts
-- [ ] <a id="ac-14-3"></a>**AC-14.3** The package installs the desktop file, icon, metainfo and the MIME associations, so double-clicking a video offers BlockBuster
-- [ ] <a id="ac-14-4"></a>**AC-14.4** Removing the package leaves no files behind except the user's own settings and resume data
-- [ ] <a id="ac-14-5"></a>**AC-14.5** The build recipe lives in the repository (`packaging/debian/`) and builds locally with documented commands on Debian 13
+- [x] <a id="ac-14-2"></a>**AC-14.2** `apt install ./blockbuster_*.deb` on a clean Debian 13 installs the player with all dependencies from the Debian repositories and the application starts
+- [x] <a id="ac-14-3"></a>**AC-14.3** The package installs the desktop file, icon, metainfo and the MIME associations, so double-clicking a video offers BlockBuster
+- [x] <a id="ac-14-4"></a>**AC-14.4** Removing the package leaves no files behind except the user's own settings and resume data
+- [x] <a id="ac-14-5"></a>**AC-14.5** The build recipe lives in the repository (`packaging/debian/`) and builds locally with documented commands on Debian 13
 - [x] <a id="ac-14-6"></a>**AC-14.6** The README has an apt section for building from source on Debian, and says which Debian and Ubuntu releases need the Flatpak instead
 
 ### FR-15 Manual in the README
@@ -179,14 +179,14 @@ hands over to the running window), the player also queues all other media files 
 opened file plays first; the files before it sit in front of it so Previous works. A switch in the preferences,
 "Load other videos from the same folder", turns it off. It is on by default.
 
-- [ ] <a id="ac-16-1"></a>**AC-16.1** Opening exactly one file creates a playlist of all media files in its folder (not subfolders) in natural order, with the opened file as the current item
-- [ ] <a id="ac-16-2"></a>**AC-16.2** Opening several files, or a folder, is not changed by this feature
-- [ ] <a id="ac-16-3"></a>**AC-16.3** The preferences have a switch "Load other videos from the same folder"; it is on by default; turning it off makes opening one file play only that file, and the choice is saved
-- [ ] <a id="ac-16-4"></a>**AC-16.4** Next and Previous move through the folder files; when the last one ends the playlist ends as usual; resume positions work for every file
-- [ ] <a id="ac-16-5"></a>**AC-16.5** Only media files are queued (the same filter as FR-5); hidden files, other file types and the file being played twice never appear
-- [ ] <a id="ac-16-6"></a>**AC-16.6** If the folder cannot be read (for example outside the Flatpak's file access), the opened file still plays and no error is shown; the manual names this limit
-- [ ] <a id="ac-16-7"></a>**AC-16.7** A folder with 5,000 files opens without freezing the window, and the opened file starts playing at once; the listing is finished within 200 ms or happens in the background and the playlist fills in afterwards
-- [ ] <a id="ac-16-8"></a>**AC-16.8** The change is visible: the playlist panel shows the queued files, and the preferences text says what the switch does
+- [x] <a id="ac-16-1"></a>**AC-16.1** Opening exactly one file creates a playlist of all media files in its folder (not subfolders) in natural order, with the opened file as the current item
+- [x] <a id="ac-16-2"></a>**AC-16.2** Opening several files, or a folder, is not changed by this feature
+- [x] <a id="ac-16-3"></a>**AC-16.3** The preferences have a switch "Load other videos from the same folder"; it is on by default; turning it off makes opening one file play only that file, and the choice is saved
+- [x] <a id="ac-16-4"></a>**AC-16.4** Next and Previous move through the folder files; when the last one ends the playlist ends as usual; resume positions work for every file
+- [x] <a id="ac-16-5"></a>**AC-16.5** Only media files are queued (the same filter as FR-5); hidden files, other file types and the file being played twice never appear
+- [x] <a id="ac-16-6"></a>**AC-16.6** If the folder cannot be read (for example outside the Flatpak's file access), the opened file still plays and no error is shown; the manual names this limit
+- [x] <a id="ac-16-7"></a>**AC-16.7** A folder with 5,000 files opens without freezing the window, and the opened file starts playing at once; the listing is finished within 200 ms or happens in the background and the playlist fills in afterwards
+- [x] <a id="ac-16-8"></a>**AC-16.8** The change is visible: the playlist panel shows the queued files, and the preferences text says what the switch does
 
 ### FR-17 Tidy the saved positions
 Saved positions (FR-5) are removed automatically when they are old or when the video is as good as watched. Both limits

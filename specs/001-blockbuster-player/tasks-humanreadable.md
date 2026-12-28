@@ -4,7 +4,7 @@
 
 Status: In progress (Steps 10 to 16 approved, Step 16 on 2026-12-28)
 
-Progress: 58 / 60
+Progress: 59 / 60
 
 
 ## Step 1: Setup (3 / 3)
@@ -83,11 +83,11 @@ Progress: 58 / 60
 - [x] **T-44** The six buttons in the control bar with tooltips and states ([details](tasks.md#t-44))
 - [x] **T-45** Narrow windows move three buttons into the menu; test at both sizes ([details](tasks.md#t-45))
 
-## Step 12: Debian package (3 / 4)
+## Step 12: Debian package (4 / 4)
 - [x] **T-46** Check build on Debian 13 and fallbacks for newer GTK parts ([details](tasks.md#t-46))
 - [x] **T-47** The `.deb` recipe and a local build script ([details](tasks.md#t-47))
 - [x] **T-48** GitHub builds the `.deb` on a tag and attaches it to the release ([details](tasks.md#t-48)) (CI proof comes after the push)
-- [ ] **T-49** Install, start and remove it in a clean Debian 13 container ([details](tasks.md#t-49))
+- [x] **T-49** Install, start and remove it in a clean Debian 13 container ([details](tasks.md#t-49))
 
 ## Step 13: Manual and release (2 / 3)
 - [x] **T-50** The manual in the README with a key table checked against the program ([details](tasks.md#t-50))
