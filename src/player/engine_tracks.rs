@@ -377,6 +377,9 @@ mod tests {
   fn engine_with(path: &Path) -> Engine {
     let engine =
       Engine::with_hwdec(super::super::hwdec::HwDecoding::Software).expect("engine starts");
+    // A runner without a sound card fails the audio output; with no video output either, mpv then ends playback and
+    // the track list empties. The null output keeps the file playing everywhere.
+    engine.handle().set_property("ao", "null").expect("ao");
     engine.load(path.to_str().expect("utf-8")).expect("load");
     eventually("the tracks", || !engine.tracks().is_empty());
     engine
