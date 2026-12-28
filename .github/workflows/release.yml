@@ -95,16 +95,77 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  deb:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    container: debian:trixie
+    env:
+      # Outside the checkout (the build copies the checkout) and independent of HOME, which differs in container jobs.
+      BLOCKBUSTER_DEB_WORK: /opt/blockbuster-deb
+    steps:
+      # git is needed before the checkout so that fetch-depth 0 and the tags work inside the bare container.
+      - name: Install git
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends git ca-certificates
+
+      - name: Check out
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Mark workspace as safe for git
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+      # The Rust toolchain (rustup, 1.92.0) and the vendored crate downloads live here; the cache saves the downloads.
+      - name: Cache rustup and cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ env.BLOCKBUSTER_DEB_WORK }}/rustup
+            ${{ env.BLOCKBUSTER_DEB_WORK }}/cargo
+          key: deb-trixie-${{ hashFiles('Cargo.lock', 'tools/deb-build.sh') }}
+          restore-keys: |
+            deb-trixie-
+
+      - name: Disk space before
+        run: df -h /
+
+      - name: Build the .deb
+        env:
+          BLOCKBUSTER_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+          BLOCKBUSTER_BUILD: ${{ github.run_number }}
+        run: |
+          # An empty BLOCKBUSTER_VERSION would be treated as unset by tools/deb-version.sh (git describe).
+          [ -n "$BLOCKBUSTER_VERSION" ] || unset BLOCKBUSTER_VERSION
+          bash tools/deb-build.sh --ci
+
+      - name: Disk space after
+        if: always()
+        run: df -h /
+
+      - name: Upload the package
+        uses: actions/upload-artifact@v4
+        with:
+          name: deb-package
+          path: ${{ env.BLOCKBUSTER_DEB_WORK }}/out/blockbuster_*_amd64.deb
+          if-no-files-found: error
+          retention-days: 7
+
   release:
-    needs: flatpak
+    needs: [flatpak, deb]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
-      - name: Download the bundle
+      - name: Download the bundle and the package
         uses: actions/download-artifact@v4
         with:
-          name: flatpak-bundle
+          pattern: '{flatpak-bundle,deb-package}'
+          merge-multiple: true
 
       - name: Create the release
         env:
@@ -117,5 +178,6 @@ jobs:
           gh release create "$TAG" \
             --verify-tag \
             "blockbuster-${BUILD}.x86_64.flatpak" \
+            blockbuster_*_amd64.deb \
             --title "BlockBuster ${BUILD}" \
             --generate-notes

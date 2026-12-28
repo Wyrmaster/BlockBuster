@@ -1,0 +1,28 @@
+Source: blockbuster
+Section: video
+Priority: optional
+Maintainer: Stefan Pichler <noreply@github.com>
+Build-Depends:
+  debhelper-compat (= 13),
+  libadwaita-1-dev (>= 1.7),
+  libgtk-4-dev (>= 4.18),
+  libmpv-dev (>= 0.40),
+  pkg-config,
+Standards-Version: 4.7.0
+Homepage: https://github.com/wyrmaster/BlockBuster
+Rules-Requires-Root: no
+# The pinned gtk-rs crates need a newer Rust than Debian 13 ships (rustc 1.85), so the Rust toolchain
+# (rustc and cargo, version in tools/deb-build.sh) comes from rustup and is not a Build-Depends.
+
+Package: blockbuster
+Architecture: amd64
+Depends:
+  libegl1,
+  ${misc:Depends},
+  ${shlibs:Depends},
+Recommends:
+  shared-mime-info,
+Description: video player with instant seeking
+ BlockBuster is a GTK 4 and libadwaita video player built on libmpv. It seeks
+ to the exact frame at once, also on long-GOP files, shows a live preview on
+ the seek bar and resumes where each file was left.

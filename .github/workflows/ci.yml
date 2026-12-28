@@ -66,7 +66,68 @@ jobs:
         if: steps.rca-cache.outputs.cache-hit != 'true'
         run: cargo install rust-code-analysis-cli --locked --version "$RUST_CODE_ANALYSIS_VERSION"
 
+      # The Debian package builds with the older GTK/libadwaita crate features; catch a break before a tag.
+      - name: Check the build without newer-gtk
+        run: cargo check --no-default-features --locked
+
       - name: Run checks
         env:
           BLOCKBUSTER_REQUIRE_FFMPEG: '1'
         run: bash tools/check.sh
+
+  # Builds the Debian package on pushes to main, so a break shows before a tag (a tag builds it in release.yml).
+  deb:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    container: debian:trixie
+    env:
+      # Outside the checkout (the build copies the checkout) and independent of HOME, which differs in container jobs.
+      BLOCKBUSTER_DEB_WORK: /opt/blockbuster-deb
+    steps:
+      # git is needed before the checkout so that fetch-depth 0 and the tags work inside the bare container.
+      - name: Install git
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends git ca-certificates
+
+      - name: Check out
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Mark workspace as safe for git
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+      # The Rust toolchain (rustup, 1.92.0) and the vendored crate downloads live here; the cache saves the downloads.
+      - name: Cache rustup and cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ env.BLOCKBUSTER_DEB_WORK }}/rustup
+            ${{ env.BLOCKBUSTER_DEB_WORK }}/cargo
+          key: deb-trixie-${{ hashFiles('Cargo.lock', 'tools/deb-build.sh') }}
+          restore-keys: |
+            deb-trixie-
+
+      - name: Disk space before
+        run: df -h /
+
+      - name: Build the .deb
+        env:
+          BLOCKBUSTER_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+          BLOCKBUSTER_BUILD: ${{ github.run_number }}
+        run: |
+          # An empty BLOCKBUSTER_VERSION would be treated as unset by tools/deb-version.sh (git describe).
+          [ -n "$BLOCKBUSTER_VERSION" ] || unset BLOCKBUSTER_VERSION
+          bash tools/deb-build.sh --ci
+
+      - name: Disk space after
+        if: always()
+        run: df -h /
+
+      # Lintian of the trixie container image (the same image that built the package); warnings fail the job.
+      - name: Lintian
+        run: |
+          apt-get install -y -qq --no-install-recommends lintian
+          lintian --fail-on error,warning ${{ env.BLOCKBUSTER_DEB_WORK }}/out/blockbuster_*_amd64.deb

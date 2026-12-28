@@ -1,0 +1,36 @@
+#!/usr/bin/make -f
+# BlockBuster Debian package (author: Stefan Pichler). Offline build: tools/deb-build.sh runs `cargo vendor` first,
+# so the sources are in vendor/ and cargo never touches the network here. The Rust toolchain must be on PATH.
+
+export DH_VERBOSE = 1
+export CARGO_HOME = $(CURDIR)/debian/cargo-home
+export CARGO_TARGET_DIR = $(CURDIR)/target
+# The version shown in the UI is major.minor.patch; the package version carries the build number as a fourth part.
+export BLOCKBUSTER_VERSION = $(shell dpkg-parsechangelog -SVersion | cut -d. -f1-3)
+
+JOBS = $(patsubst parallel=%,%,$(filter parallel=%,$(DEB_BUILD_OPTIONS)))
+
+%:
+	dh $@
+
+override_dh_auto_build:
+	cargo build --release --locked --offline --no-default-features -j $(or $(JOBS),2) \
+	  --config 'source.crates-io.replace-with="vendored-sources"' \
+	  --config 'source.vendored-sources.directory="vendor"'
+
+override_dh_auto_test:
+	# The unit tests run in CI (tools/check.sh); the package build only builds.
+
+override_dh_auto_install:
+	install -Dm755 target/release/blockbuster debian/blockbuster/usr/bin/blockbuster
+	bash tools/install-data.sh /usr debian/blockbuster
+
+override_dh_auto_clean:
+	rm -rf target debian/cargo-home
+
+# dh_clean would delete the *.orig files that the vendored crates' checksums list.
+override_dh_clean:
+	dh_clean -Xvendor/
+
+override_dh_strip:
+	dh_strip --no-automatic-dbgsym
