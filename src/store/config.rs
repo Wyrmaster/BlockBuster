@@ -10,6 +10,7 @@ use std::path::{Path, PathBuf};
 
 use super::atomic;
 use super::json::{self, Json};
+use super::resume::{PruneRules, DEFAULT_FORGET_DAYS, DEFAULT_WATCHED_PERCENT};
 use crate::keymap::{self, KeyCombo, KeyMap, SeekStep, SeekSteps};
 use crate::player::hwdec::HwDecoding;
 use crate::player::subtitle_settings::SubtitleSettings;
@@ -23,6 +24,8 @@ const SEEK_LARGE: &str = "seek_large_s";
 const HWDEC: &str = "hwdec";
 const SUBTITLE_SIZE: &str = "subtitle_size_percent";
 const RESUME: &str = "resume";
+const FORGET_DAYS: &str = "resume_forget_days";
+const WATCHED_PERCENT: &str = "resume_watched_percent";
 const NORMALIZE: &str = "normalize_loudness";
 const FOLDER_SIBLINGS: &str = "load_folder_siblings";
 const SHORTCUTS: &str = "shortcuts";
@@ -35,6 +38,10 @@ pub struct Config {
   pub subtitles: SubtitleSettings,
   /// Remember and restore the playback position of each file (AC-5.5).
   pub resume: bool,
+  /// Saved positions older than this many days are forgotten; 0 means never (FR-17).
+  pub resume_forget_days: u32,
+  /// Saved positions at or beyond this percent of the video count as watched and are forgotten (FR-17).
+  pub resume_watched_percent: u32,
   /// Even out loud and quiet parts and lift quiet files (`dynaudnorm`); on by default, it changes the dynamics.
   pub normalize_loudness: bool,
   /// Opening one video queues the other videos of its folder (FR-16).
@@ -50,6 +57,8 @@ impl Default for Config {
       hwdec: None,
       subtitles: SubtitleSettings::default(),
       resume: true,
+      resume_forget_days: DEFAULT_FORGET_DAYS,
+      resume_watched_percent: DEFAULT_WATCHED_PERCENT,
       normalize_loudness: true,
       load_folder_siblings: true,
       shortcuts: KeyMap::default(),
@@ -61,6 +70,11 @@ impl Config {
   /// The decoding mode to start the engine with: the stored preference wins over `BLOCKBUSTER_HWDEC`.
   pub fn effective_hwdec(&self) -> HwDecoding {
     self.hwdec.unwrap_or_else(HwDecoding::from_env)
+  }
+
+  /// The two limits of FR-17 as the store takes them.
+  pub fn prune_rules(&self) -> PruneRules {
+    PruneRules::new(self.resume_forget_days, self.resume_watched_percent)
   }
 
   /// `$XDG_CONFIG_HOME/blockbuster/config.json` (usually `~/.config/blockbuster/config.json`).
@@ -114,6 +128,10 @@ impl Config {
     let seek = |key: &str, step: SeekStep| {
       number(root, key).unwrap_or_else(|| defaults.seek_steps.seconds(step))
     };
+    let rules = PruneRules::new(
+      whole(root, FORGET_DAYS).unwrap_or(defaults.resume_forget_days),
+      whole(root, WATCHED_PERCENT).unwrap_or(defaults.resume_watched_percent),
+    );
     Self {
       seek_steps: SeekSteps::new(
         seek(SEEK_SMALL, SeekStep::Small),
@@ -131,6 +149,8 @@ impl Config {
         Some(Json::Bool(flag)) => *flag,
         _ => defaults.resume,
       },
+      resume_forget_days: rules.days,
+      resume_watched_percent: rules.percent,
       normalize_loudness: match root.get(NORMALIZE) {
         Some(Json::Bool(flag)) => *flag,
         _ => defaults.normalize_loudness,
@@ -163,6 +183,14 @@ impl Config {
         Json::Num(f64::from(self.subtitles.size_percent)),
       ),
       (RESUME.to_string(), Json::Bool(self.resume)),
+      (
+        FORGET_DAYS.to_string(),
+        Json::Num(f64::from(self.resume_forget_days)),
+      ),
+      (
+        WATCHED_PERCENT.to_string(),
+        Json::Num(f64::from(self.resume_watched_percent)),
+      ),
       (NORMALIZE.to_string(), Json::Bool(self.normalize_loudness)),
       (
         FOLDER_SIBLINGS.to_string(),
@@ -185,6 +213,14 @@ fn number(root: &Json, key: &str) -> Option<f64> {
     .get(key)
     .and_then(Json::as_f64)
     .filter(|value| value.is_finite())
+}
+
+/// A whole number in `u32` range, rounded; anything else is `None` (so the default applies).
+fn whole(root: &Json, key: &str) -> Option<u32> {
+  let value = number(root, key)?.round();
+  (0.0..=f64::from(u32::MAX))
+    .contains(&value)
+    .then_some(value as u32)
 }
 
 /// The `shortcuts` object: only entries that are well formed count, so a damaged entry leaves that action on its
@@ -244,6 +280,8 @@ mod tests {
       hwdec: Some(HwDecoding::Software),
       subtitles: SubtitleSettings::new(150),
       resume: false,
+      resume_forget_days: 30,
+      resume_watched_percent: 80,
       normalize_loudness: false,
       load_folder_siblings: false,
       shortcuts: KeyMap::with_overrides(&[
@@ -271,8 +309,49 @@ mod tests {
     assert_eq!(config.seek_steps.seconds(SeekStep::Large), 60.0);
     assert_eq!(config.hwdec, None);
     assert!(config.resume);
+    assert_eq!(config.resume_forget_days, 7);
+    assert_eq!(config.resume_watched_percent, 95);
     assert!(config.normalize_loudness);
     assert!(config.load_folder_siblings);
+  }
+
+  #[test]
+  fn invalid_resume_limits_fall_back_to_the_defaults() {
+    let cases = [
+      (
+        r#"{"resume_forget_days":"x","resume_watched_percent":null}"#,
+        7,
+        95,
+      ),
+      (
+        r#"{"resume_forget_days":-1,"resume_watched_percent":49}"#,
+        7,
+        95,
+      ),
+      (
+        r#"{"resume_forget_days":99999,"resume_watched_percent":101}"#,
+        7,
+        95,
+      ),
+      (
+        r#"{"resume_forget_days":0,"resume_watched_percent":50}"#,
+        0,
+        50,
+      ),
+      (
+        r#"{"resume_forget_days":2.6,"resume_watched_percent":99.4}"#,
+        3,
+        99,
+      ),
+    ];
+    for (text, days, percent) in cases {
+      let config = Config::from_text(text).unwrap();
+      assert_eq!(
+        (config.resume_forget_days, config.resume_watched_percent),
+        (days, percent),
+        "{text}"
+      );
+    }
   }
 
   #[test]

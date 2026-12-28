@@ -13,6 +13,7 @@ use crate::player::engine::Engine;
 use crate::player::hwdec::HwDecoding;
 use crate::player::subtitle_settings::SubtitleSettings;
 use crate::store::config::Config;
+use crate::store::resume::{MAX_FORGET_DAYS, MAX_WATCHED_PERCENT, MIN_WATCHED_PERCENT};
 
 const LOG_DOMAIN: &str = "blockbuster";
 
@@ -217,8 +218,63 @@ fn resume_group(config: &Config) -> adw::PreferencesGroup {
     update(|config| config.resume = row.is_active());
   });
   group.add(&switch);
+  group.add(&forget_days_row(config));
+  group.add(&watched_percent_row(config));
+  group.add(&clean_row());
   group.add(&clear_row());
   group
+}
+
+fn forget_days_row(config: &Config) -> adw::SpinRow {
+  let row = adw::SpinRow::with_range(0.0, f64::from(MAX_FORGET_DAYS), 1.0);
+  row.set_title("Forget positions after N days");
+  row.set_subtitle("0 keeps them until they are cleared");
+  row.set_digits(0);
+  row.set_value(f64::from(config.resume_forget_days));
+  row.connect_value_notify(move |row| {
+    update(|config| config.resume_forget_days = row.value().round() as u32);
+  });
+  row
+}
+
+fn watched_percent_row(config: &Config) -> adw::SpinRow {
+  let row = adw::SpinRow::with_range(
+    f64::from(MIN_WATCHED_PERCENT),
+    f64::from(MAX_WATCHED_PERCENT),
+    1.0,
+  );
+  row.set_title("Treat as watched at P %");
+  row.set_subtitle("Positions at or beyond this part of the video are forgotten");
+  row.set_digits(0);
+  row.set_value(f64::from(config.resume_watched_percent));
+  row.connect_value_notify(move |row| {
+    update(|config| config.resume_watched_percent = row.value().round() as u32);
+  });
+  row
+}
+
+/// The subtitle of the clean-up row after a run.
+fn removed_text(removed: usize) -> String {
+  match removed {
+    1 => "1 saved position removed".to_string(),
+    count => format!("{count} saved positions removed"),
+  }
+}
+
+fn clean_row() -> adw::ActionRow {
+  let button = gtk::Button::builder()
+    .label("Clean up saved positions now")
+    .valign(gtk::Align::Center)
+    .build();
+  let row = adw::ActionRow::builder()
+    .title("Clean up")
+    .subtitle("Apply both limits to the saved positions at once")
+    .build();
+  row.add_suffix(&button);
+  row.set_activatable_widget(Some(&button));
+  let target = row.clone();
+  button.connect_clicked(move |_| target.set_subtitle(&removed_text(session::clean_resume())));
+  row
 }
 
 fn general_group(config: &Config) -> adw::PreferencesGroup {
@@ -264,6 +320,13 @@ fn clear_row() -> adw::ActionRow {
 #[cfg(test)]
 mod tests {
   use super::*;
+
+  #[test]
+  fn the_clean_up_result_is_worded_for_one_and_many() {
+    assert_eq!(removed_text(0), "0 saved positions removed");
+    assert_eq!(removed_text(1), "1 saved position removed");
+    assert_eq!(removed_text(12), "12 saved positions removed");
+  }
 
   #[test]
   fn replacing_one_step_keeps_the_others() {

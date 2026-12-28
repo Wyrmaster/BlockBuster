@@ -23,7 +23,89 @@ pub const MIN_LEFT_SECS: f64 = 30.0;
 /// The player saves at least this often while playing (the timer lives in the window code).
 pub const SAVE_INTERVAL_SECS: u64 = 10;
 
+/// FR-17: positions older than this many days are forgotten (0 = never).
+pub const DEFAULT_FORGET_DAYS: u32 = 7;
+pub const MAX_FORGET_DAYS: u32 = 3650;
+/// FR-17: positions at or beyond this percent of the video's length count as watched and are forgotten.
+pub const DEFAULT_WATCHED_PERCENT: u32 = 95;
+pub const MIN_WATCHED_PERCENT: u32 = 50;
+pub const MAX_WATCHED_PERCENT: u32 = 100;
+const DAY_SECS: u64 = 86_400;
+
 const FORMAT_VERSION: f64 = 1.0;
+
+/// The two limits of FR-17.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PruneRules {
+  /// Forget positions saved more than this many days ago; 0 means never.
+  pub days: u32,
+  /// Forget positions at or beyond this percent of the video's length.
+  pub percent: u32,
+}
+
+impl Default for PruneRules {
+  fn default() -> Self {
+    Self {
+      days: DEFAULT_FORGET_DAYS,
+      percent: DEFAULT_WATCHED_PERCENT,
+    }
+  }
+}
+
+impl PruneRules {
+  /// A value outside its range falls back to its default (AC-17.7).
+  pub fn new(days: u32, percent: u32) -> Self {
+    let defaults = Self::default();
+    Self {
+      days: if days <= MAX_FORGET_DAYS {
+        days
+      } else {
+        defaults.days
+      },
+      percent: if (MIN_WATCHED_PERCENT..=MAX_WATCHED_PERCENT).contains(&percent) {
+        percent
+      } else {
+        defaults.percent
+      },
+    }
+  }
+
+  /// Saved more than `days` days before `now`.
+  pub fn is_old(&self, saved: u64, now: u64) -> bool {
+    self.days > 0 && now.saturating_sub(saved) > u64::from(self.days) * DAY_SECS
+  }
+
+  /// At or beyond the percent limit; false when the length is not known, not finite or not above zero.
+  pub fn is_watched(&self, position: f64, duration: Option<f64>) -> bool {
+    duration.is_some_and(|duration| {
+      duration.is_finite()
+        && duration > 0.0
+        && position * 100.0 >= duration * f64::from(self.percent)
+    })
+  }
+
+  fn applies(&self, entry: &ResumeEntry, now: u64) -> bool {
+    self.is_old(entry.saved, now) || self.is_watched(entry.position, entry.duration)
+  }
+}
+
+/// Splits `entries` into the ones to keep and the number removed: entries that are old or watched go, unless
+/// `exists` says their file is gone (the drive may be unplugged, AC-17.6). `exists` is asked only for entries the
+/// rules would remove.
+pub fn prune(
+  entries: Vec<ResumeEntry>,
+  now: u64,
+  rules: PruneRules,
+  exists: impl Fn(&str) -> bool,
+) -> (Vec<ResumeEntry>, usize) {
+  let total = entries.len();
+  let kept: Vec<ResumeEntry> = entries
+    .into_iter()
+    .filter(|entry| !rules.applies(entry, now) || !exists(&entry.path))
+    .collect();
+  let removed = total - kept.len();
+  (kept, removed)
+}
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct ResumeEntry {
@@ -34,11 +116,13 @@ pub struct ResumeEntry {
   pub subtitle: Option<i64>,
   /// Unix seconds of the last save.
   pub saved: u64,
+  /// Length of the video in seconds, when known (FR-17); entries of earlier versions have none.
+  pub duration: Option<f64>,
 }
 
 impl ResumeEntry {
   fn to_json(&self) -> Json {
-    Json::Obj(vec![
+    let mut members = vec![
       ("path".into(), Json::Str(self.path.clone())),
       ("position".into(), Json::Num(self.position)),
       (
@@ -50,7 +134,11 @@ impl ResumeEntry {
         self.subtitle.map_or(Json::Null, |n| Json::Num(n as f64)),
       ),
       ("saved".into(), Json::Num(self.saved as f64)),
-    ])
+    ];
+    if let Some(duration) = self.duration {
+      members.push(("duration".into(), Json::Num(duration)));
+    }
+    Json::Obj(members)
   }
 
   fn from_json(value: &Json) -> Option<Self> {
@@ -67,12 +155,20 @@ impl ResumeEntry {
         .get("saved")
         .and_then(Json::as_f64)
         .map_or(0, |n| n.max(0.0) as u64),
+      duration: value
+        .get("duration")
+        .and_then(Json::as_f64)
+        .filter(|duration| valid_duration(*duration)),
     })
   }
 }
 
 fn valid_position(position: f64) -> bool {
   position.is_finite() && position >= 0.0
+}
+
+fn valid_duration(duration: f64) -> bool {
+  duration.is_finite() && duration > 0.0
 }
 
 /// The position to start at for a saved `position` in a file of `duration` seconds, or `None` to start at the beginning.
@@ -187,13 +283,17 @@ impl ResumeStore {
   }
 
   /// Saves the position of `file` (called on the 10 s timer, pause, seek and quit); keeps its saved tracks.
-  /// Invalid positions (NaN, negative) are ignored.
-  pub fn record_position(&mut self, file: &str, position: f64, now: u64) {
+  /// Invalid positions (NaN, negative) are ignored. A known `duration` is stored with it (FR-17); `None` keeps the
+  /// length stored before.
+  pub fn record_position(&mut self, file: &str, position: f64, duration: Option<f64>, now: u64) {
     if !valid_position(position) {
       return;
     }
     let mut entry = self.take(file).unwrap_or_else(|| blank(file));
     entry.position = position;
+    entry.duration = duration
+      .filter(|duration| valid_duration(*duration))
+      .or(entry.duration);
     entry.saved = now;
     self.put(entry);
   }
@@ -209,6 +309,13 @@ impl ResumeStore {
 
   pub fn remove(&mut self, file: &str) {
     self.entries.retain(|e| e.path != file);
+  }
+
+  /// Applies the FR-17 rules; returns how many entries were removed (see `prune`).
+  pub fn prune(&mut self, now: u64, rules: PruneRules, exists: impl Fn(&str) -> bool) -> usize {
+    let (kept, removed) = prune(std::mem::take(&mut self.entries), now, rules, exists);
+    self.entries = kept;
+    removed
   }
 
   /// "Clear saved positions" (AC-5.5).
@@ -239,6 +346,7 @@ fn blank(file: &str) -> ResumeEntry {
     audio: None,
     subtitle: None,
     saved: 0,
+    duration: None,
   }
 }
 
@@ -314,7 +422,7 @@ mod tests {
   #[test]
   fn store_gives_start_position_for_known_file() {
     let mut store = ResumeStore::new();
-    store.record_position("/a.mkv", 500.0, 1);
+    store.record_position("/a.mkv", 500.0, None, 1);
     assert_eq!(store.start_position("/a.mkv", 3600.0), Some(497.0));
     assert_eq!(store.start_position("/b.mkv", 3600.0), None);
   }
@@ -322,8 +430,8 @@ mod tests {
   #[test]
   fn record_ignores_invalid_positions() {
     let mut store = ResumeStore::new();
-    store.record_position("/a", f64::NAN, 1);
-    store.record_position("/a", -1.0, 1);
+    store.record_position("/a", f64::NAN, None, 1);
+    store.record_position("/a", -1.0, None, 1);
     assert!(store.is_empty());
   }
 
@@ -331,7 +439,7 @@ mod tests {
   fn tracks_survive_position_updates() {
     let mut store = ResumeStore::new();
     store.record_tracks("/a", Some(2), None, 1);
-    store.record_position("/a", 100.0, 2);
+    store.record_position("/a", 100.0, None, 2);
     let entry = store.get("/a").unwrap();
     assert_eq!(
       (entry.audio, entry.subtitle, entry.position, entry.saved),
@@ -344,10 +452,10 @@ mod tests {
   fn cap_drops_oldest_and_update_refreshes_age() {
     let mut store = ResumeStore::new();
     for i in 0..MAX_ENTRIES {
-      store.record_position(&format!("/f{i}"), 60.0, i as u64);
+      store.record_position(&format!("/f{i}"), 60.0, None, i as u64);
     }
-    store.record_position("/f0", 70.0, 9999);
-    store.record_position("/new", 60.0, 10_000);
+    store.record_position("/f0", 70.0, None, 9999);
+    store.record_position("/new", 60.0, None, 10_000);
     assert_eq!(store.len(), MAX_ENTRIES);
     assert!(store.get("/f0").is_some());
     assert!(store.get("/f1").is_none());
@@ -372,7 +480,7 @@ mod tests {
   #[test]
   fn json_round_trip_keeps_everything() {
     let mut store = ResumeStore::new();
-    store.record_position("/music/ä \"quoted\" 😀.mkv", 123.456, 1_700_000_000);
+    store.record_position("/music/ä \"quoted\" 😀.mkv", 123.456, None, 1_700_000_000);
     store.record_tracks("/b.mp4", Some(1), Some(3), 5);
     assert_eq!(ResumeStore::from_json_str(&store.to_json_string()), store);
   }
@@ -405,7 +513,7 @@ mod tests {
     let dir = temp_dir("roundtrip");
     let path = dir.join("sub").join("resume.json");
     let mut store = ResumeStore::new();
-    store.record_position("/a", 90.0, 7);
+    store.record_position("/a", 90.0, None, 7);
     store.save(&path).unwrap();
     assert_eq!(ResumeStore::load(&path), store);
     assert!(!tmp(&path).exists());
@@ -422,11 +530,11 @@ mod tests {
     let dir = temp_dir("crash");
     let path = dir.join("resume.json");
     let mut store = ResumeStore::new();
-    store.record_position("/a", 90.0, 1);
+    store.record_position("/a", 90.0, None, 1);
     store.save(&path).unwrap();
     // Simulate a kill in the middle of the next save: a truncated temp file exists, the rename never happened.
     let mut newer = store.clone();
-    newer.record_position("/a", 200.0, 2);
+    newer.record_position("/a", 200.0, None, 2);
     let json = newer.to_json_string();
     fs::write(tmp(&path), &json.as_bytes()[..json.len() / 2]).unwrap();
     assert_eq!(ResumeStore::load(&path), store);
@@ -456,7 +564,7 @@ mod tests {
     let dir = temp_dir("truncated");
     let path = dir.join("resume.json");
     let mut store = ResumeStore::new();
-    store.record_position("/a", 90.0, 1);
+    store.record_position("/a", 90.0, None, 1);
     let json = store.to_json_string();
     fs::write(&path, &json.as_bytes()[..json.len() - 3]).unwrap();
     assert!(ResumeStore::load(&path).is_empty());
@@ -471,5 +579,186 @@ mod tests {
     assert!(atomic::write_atomic(&target, "x").is_err());
     assert!(!tmp(&target).exists());
     fs::remove_dir_all(dir).unwrap();
+  }
+
+  fn entry(path: &str, position: f64, duration: Option<f64>, saved: u64) -> ResumeEntry {
+    ResumeEntry {
+      position,
+      duration,
+      saved,
+      ..blank(path)
+    }
+  }
+
+  const NOW: u64 = 100 * DAY_SECS;
+
+  fn everything_exists(_: &str) -> bool {
+    true
+  }
+
+  fn kept_paths(entries: &[ResumeEntry]) -> Vec<&str> {
+    entries.iter().map(|e| e.path.as_str()).collect()
+  }
+
+  #[test]
+  fn the_age_rule_removes_only_older_than_n_days() {
+    let rules = PruneRules::new(7, 95);
+    let entries = vec![
+      entry("/old", 60.0, None, NOW - 8 * DAY_SECS),
+      entry("/edge", 60.0, None, NOW - 7 * DAY_SECS),
+      entry("/new", 60.0, None, NOW - DAY_SECS),
+    ];
+    let (kept, removed) = prune(entries, NOW, rules, everything_exists);
+    assert_eq!(removed, 1);
+    assert_eq!(kept_paths(&kept), ["/edge", "/new"]);
+  }
+
+  #[test]
+  fn zero_days_means_never() {
+    let rules = PruneRules::new(0, 95);
+    let (kept, removed) = prune(
+      vec![entry("/a", 60.0, None, 1)],
+      NOW,
+      rules,
+      everything_exists,
+    );
+    assert_eq!((kept.len(), removed), (1, 0));
+  }
+
+  #[test]
+  fn the_percent_rule_removes_at_and_beyond_the_limit() {
+    let rules = PruneRules::new(0, 95);
+    let entries = vec![
+      entry("/below", 94.9, Some(100.0), NOW),
+      entry("/at", 95.0, Some(100.0), NOW),
+      entry("/beyond", 99.0, Some(100.0), NOW),
+      entry("/end", 100.0, Some(100.0), NOW),
+    ];
+    let (kept, removed) = prune(entries, NOW, rules, everything_exists);
+    assert_eq!(removed, 3);
+    assert_eq!(kept_paths(&kept), ["/below"]);
+  }
+
+  #[test]
+  fn the_percent_limit_is_adjustable() {
+    let entries = || vec![entry("/a", 60.0, Some(100.0), NOW)];
+    assert_eq!(
+      prune(entries(), NOW, PruneRules::new(0, 60), everything_exists).1,
+      1
+    );
+    assert_eq!(
+      prune(entries(), NOW, PruneRules::new(0, 61), everything_exists).1,
+      0
+    );
+  }
+
+  #[test]
+  fn an_entry_without_a_length_only_expires_by_age() {
+    let rules = PruneRules::new(7, 50);
+    let entries = vec![
+      entry("/fresh", 9999.0, None, NOW),
+      entry("/old", 1.0, None, NOW - 30 * DAY_SECS),
+    ];
+    let (kept, removed) = prune(entries, NOW, rules, everything_exists);
+    assert_eq!(removed, 1);
+    assert_eq!(kept_paths(&kept), ["/fresh"]);
+  }
+
+  #[test]
+  fn a_rewound_stop_at_zero_is_never_watched() {
+    let rules = PruneRules::new(7, 50);
+    let (kept, removed) = prune(
+      vec![entry("/a", 0.0, Some(100.0), NOW)],
+      NOW,
+      rules,
+      everything_exists,
+    );
+    assert_eq!((kept.len(), removed), (1, 0));
+  }
+
+  #[test]
+  fn a_duration_that_is_not_a_positive_number_never_counts_as_watched() {
+    let rules = PruneRules::new(7, 50);
+    assert!(rules.is_watched(60.0, Some(100.0)));
+    for duration in [0.0, -100.0, f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+      assert!(!rules.is_watched(0.0, Some(duration)), "{duration}");
+      assert!(!rules.is_watched(60.0, Some(duration)), "{duration}");
+    }
+    assert!(!rules.is_watched(0.0, Some(0.0)));
+  }
+
+  #[test]
+  fn entries_of_missing_files_are_left_alone() {
+    let rules = PruneRules::new(7, 95);
+    let entries = vec![
+      entry("/gone-old", 60.0, None, 1),
+      entry("/gone-watched", 99.0, Some(100.0), NOW),
+      entry("/there-old", 60.0, None, 1),
+    ];
+    let (kept, removed) = prune(entries, NOW, rules, |path| path.starts_with("/there"));
+    assert_eq!(removed, 1);
+    assert_eq!(kept_paths(&kept), ["/gone-old", "/gone-watched"]);
+  }
+
+  #[test]
+  fn existence_is_only_asked_for_entries_the_rules_remove() {
+    let asked = std::cell::RefCell::new(Vec::new());
+    let entries = vec![
+      entry("/keep", 10.0, Some(100.0), NOW),
+      entry("/drop", 99.0, Some(100.0), NOW),
+    ];
+    prune(entries, NOW, PruneRules::default(), |path| {
+      asked.borrow_mut().push(path.to_string());
+      true
+    });
+    assert_eq!(*asked.borrow(), ["/drop"]);
+  }
+
+  #[test]
+  fn out_of_range_rules_fall_back_to_the_defaults() {
+    assert_eq!(PruneRules::new(5000, 10), PruneRules::default());
+    assert_eq!(
+      PruneRules::new(3, 101),
+      PruneRules::new(3, DEFAULT_WATCHED_PERCENT)
+    );
+    assert_eq!(PruneRules::new(0, 50).days, 0);
+  }
+
+  #[test]
+  fn the_store_prunes_and_counts() {
+    let mut store = ResumeStore::new();
+    store.record_position("/a", 99.0, Some(100.0), NOW);
+    store.record_position("/b", 10.0, Some(100.0), NOW);
+    assert_eq!(
+      store.prune(NOW, PruneRules::default(), everything_exists),
+      1
+    );
+    assert!(store.get("/a").is_none());
+    assert!(store.get("/b").is_some());
+  }
+
+  #[test]
+  fn the_length_is_stored_and_survives_a_position_without_one() {
+    let mut store = ResumeStore::new();
+    store.record_position("/a", 10.0, Some(120.0), 1);
+    store.record_position("/a", 20.0, None, 2);
+    store.record_position("/a", 30.0, Some(f64::NAN), 3);
+    assert_eq!(store.get("/a").unwrap().duration, Some(120.0));
+    let loaded = ResumeStore::from_json_str(&store.to_json_string());
+    assert_eq!(loaded.get("/a").unwrap().duration, Some(120.0));
+  }
+
+  #[test]
+  fn files_of_earlier_versions_load_without_a_length_and_stay_valid_for_them() {
+    let old =
+      r#"{"version":1,"entries":[{"path":"/a","position":50,"aid":null,"sid":null,"saved":5}]}"#;
+    let store = ResumeStore::from_json_str(old);
+    assert_eq!(store.get("/a").unwrap().duration, None);
+    assert!(!store.to_json_string().contains("duration"));
+    let bad = r#"{"version":1,"entries":[{"path":"/a","position":50,"saved":5,"duration":-3}]}"#;
+    assert_eq!(
+      ResumeStore::from_json_str(bad).get("/a").unwrap().duration,
+      None
+    );
   }
 }

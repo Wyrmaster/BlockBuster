@@ -2,7 +2,7 @@
 
 [spec](spec.md) · [spec (readable)](spec-humanreadable.md) · [plan](plan.md) · [plan (readable)](plan-humanreadable.md) · [tasks](tasks.md) · [tasks (readable)](tasks-humanreadable.md)
 
-Status: In progress (FR-12 to FR-16 approved, FR-17 awaiting approval)
+Status: In progress (FR-12 to FR-17 approved, FR-17 on 2026-12-28)
 
 ## Problem
 The user watches local video on Fedora with GNOME. The players available there (for example Cine) are not as good as
@@ -162,16 +162,16 @@ The release carries a `.deb` package next to the Flatpak. Debian 13 (trixie) and
 - [ ] <a id="ac-14-3"></a>**AC-14.3** The package installs the desktop file, icon, metainfo and the MIME associations, so double-clicking a video offers BlockBuster
 - [ ] <a id="ac-14-4"></a>**AC-14.4** Removing the package leaves no files behind except the user's own settings and resume data
 - [ ] <a id="ac-14-5"></a>**AC-14.5** The build recipe lives in the repository (`packaging/debian/`) and builds locally with documented commands on Debian 13
-- [ ] <a id="ac-14-6"></a>**AC-14.6** The README has an apt section for building from source on Debian, and says which Debian and Ubuntu releases need the Flatpak instead
+- [x] <a id="ac-14-6"></a>**AC-14.6** The README has an apt section for building from source on Debian, and says which Debian and Ubuntu releases need the Flatpak instead
 
 ### FR-15 Manual in the README
 The README gets a "Manual" section for people who use the player, not only for those who build it.
 
-- [ ] <a id="ac-15-1"></a>**AC-15.1** The manual explains how to start videos: from the command line (`blockbuster file1 file2 ...`, folders, the second start handing over to the running window), by double-clicking in the file manager, "Open With", and drag and drop
-- [ ] <a id="ac-15-2"></a>**AC-15.2** The manual explains how to make BlockBuster the default app for videos on GNOME, for the Flatpak and the `.deb`
-- [ ] <a id="ac-15-3"></a>**AC-15.3** The manual covers the control bar and its buttons, the seek bar and preview, the playlist, subtitles and tracks, resume, the preferences and the loudness option
-- [ ] <a id="ac-15-4"></a>**AC-15.4** The manual has a table of all default keys and says how to change them; it matches the program (a test or script checks the key table against the code)
-- [ ] <a id="ac-15-5"></a>**AC-15.5** The manual explains the hardware-decoding setting and the known limits (always on top on Wayland, window position)
+- [x] <a id="ac-15-1"></a>**AC-15.1** The manual explains how to start videos: from the command line (`blockbuster file1 file2 ...`, folders, the second start handing over to the running window), by double-clicking in the file manager, "Open With", and drag and drop
+- [x] <a id="ac-15-2"></a>**AC-15.2** The manual explains how to make BlockBuster the default app for videos on GNOME, for the Flatpak and the `.deb`
+- [x] <a id="ac-15-3"></a>**AC-15.3** The manual covers the control bar and its buttons, the seek bar and preview, the playlist, subtitles and tracks, resume, the preferences and the loudness option
+- [x] <a id="ac-15-4"></a>**AC-15.4** The manual has a table of all default keys and says how to change them; it matches the program (a test or script checks the key table against the code)
+- [x] <a id="ac-15-5"></a>**AC-15.5** The manual explains the hardware-decoding setting and the known limits (always on top on Wayland, window position)
 
 ### FR-16 Load the other videos of the folder
 When exactly one file is opened (command line, file manager, "Open With", the Open files dialog, or a second start that
@@ -193,13 +193,13 @@ Saved positions (FR-5) are removed automatically when they are old or when the v
 are set in the preferences, and a button applies them at once. The existing "Clear saved positions" still deletes
 everything.
 
-- [ ] <a id="ac-17-1"></a>**AC-17.1** A saved position that was last saved more than N days ago is removed; N is set in the preferences (default 7; 0 means never)
-- [ ] <a id="ac-17-2"></a>**AC-17.2** A saved position at or beyond P percent of the video's length is removed, and so is one for a video that played to its end; P is set in the preferences (default 95, from 50 to 100)
-- [ ] <a id="ac-17-3"></a>**AC-17.3** The player stores each video's length with its position so the percentage can be applied; entries saved by earlier versions without a length are only subject to the age rule until the video is played again
-- [ ] <a id="ac-17-4"></a>**AC-17.4** The rules run when the saved positions are loaded at start, when a position is saved, and when the button is pressed; a position being written for the running video is never removed while it is below P percent
-- [ ] <a id="ac-17-5"></a>**AC-17.5** The preferences have a row "Forget positions after N days" and a row "Treat as watched at P %", next to the Resume switch, and a button "Clean up saved positions now" that applies both rules at once and shows how many were removed
-- [ ] <a id="ac-17-6"></a>**AC-17.6** Positions of videos that no longer exist are not removed by these rules (the file may be on an unplugged drive); only "Clear saved positions" removes everything
-- [ ] <a id="ac-17-7"></a>**AC-17.7** The settings are saved in the config file; invalid values fall back to the defaults; the resume file stays valid for older versions of the player (the length is an optional field)
+- [x] <a id="ac-17-1"></a>**AC-17.1** A saved position that was last saved more than N days ago is removed; N is set in the preferences (default 7; 0 means never)
+- [x] <a id="ac-17-2"></a>**AC-17.2** A saved position at or beyond P percent of the video's length is removed, and so is one for a video that played to its end; P is set in the preferences (default 95, from 50 to 100)
+- [x] <a id="ac-17-3"></a>**AC-17.3** The player stores each video's length with its position so the percentage can be applied; entries saved by earlier versions without a length are only subject to the age rule until the video is played again
+- [x] <a id="ac-17-4"></a>**AC-17.4** The rules run when the saved positions are loaded at start, when a position is saved, and when the button is pressed; a position being written for the running video is never removed while it is below P percent
+- [x] <a id="ac-17-5"></a>**AC-17.5** The preferences have a row "Forget positions after N days" and a row "Treat as watched at P %", next to the Resume switch, and a button "Clean up saved positions now" that applies both rules at once and shows how many were removed
+- [x] <a id="ac-17-6"></a>**AC-17.6** Positions of videos that no longer exist are not removed by these rules (the file may be on an unplugged drive); only "Clear saved positions" removes everything
+- [x] <a id="ac-17-7"></a>**AC-17.7** The settings are saved in the config file; invalid values fall back to the defaults; the resume file stays valid for older versions of the player (the length is an optional field)
 
 ## Out of scope
 - Playing from network shares, URLs and streams as a goal (they may work through mpv, but there is no seek-speed promise)

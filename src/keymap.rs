@@ -816,7 +816,7 @@ pub fn display_combo(combo: KeyCombo) -> String {
 }
 
 /// The default table as Markdown, for the README (a test keeps the two in step).
-#[allow(dead_code, reason = "the README key-table test of T-50 is its caller")]
+#[cfg(test)]
 pub fn default_table_markdown() -> String {
   let mut table = String::from("| Group | Action | Default keys |\n| --- | --- | --- |\n");
   for def in &ACTIONS {
@@ -1564,6 +1564,34 @@ mod tests {
     set_active(KeyMap::default());
     assert_eq!(generation(), before + 1);
     assert_eq!(with_active(|map| map.keys(Action::TogglePause).len()), 1);
+  }
+
+  /// The table between the markers of the README is the default table. `BLOCKBUSTER_UPDATE_README=1` rewrites it.
+  #[test]
+  fn readme_key_table_is_current() {
+    const START: &str = "<!-- keys:start -->\n";
+    const END: &str = "<!-- keys:end -->";
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/README.md");
+    let readme = std::fs::read_to_string(path).expect("README.md can be read");
+    let (before, rest) = readme
+      .split_once(START)
+      .expect("README has the keys:start marker");
+    let (current, after) = rest
+      .split_once(END)
+      .expect("README has the keys:end marker");
+    let table = default_table_markdown();
+    if current == table {
+      return;
+    }
+    if std::env::var_os("BLOCKBUSTER_UPDATE_README").is_some() {
+      std::fs::write(path, format!("{before}{START}{table}{END}{after}"))
+        .expect("README.md can be written");
+      return;
+    }
+    panic!(
+      "the key table in README.md is out of date; \
+       run: BLOCKBUSTER_UPDATE_README=1 cargo test readme_key_table_is_current"
+    );
   }
 
   #[test]

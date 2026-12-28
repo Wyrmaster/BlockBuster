@@ -121,14 +121,14 @@ Hover the bar to see a small picture of that moment.
 - [ ] Icon, menu entry and video associations are installed ([AC-14.3](spec.md#ac-14-3))
 - [ ] Removing it leaves only your own settings ([AC-14.4](spec.md#ac-14-4))
 - [ ] The recipe is in the repository ([AC-14.5](spec.md#ac-14-5))
-- [ ] The README explains apt and tells Debian 12 users to use the Flatpak ([AC-14.6](spec.md#ac-14-6))
+- [x] The README explains apt and tells Debian 12 users to use the Flatpak ([AC-14.6](spec.md#ac-14-6))
 
 ### Manual ([FR-15](spec.md#fr-15-manual-in-the-readme))
-- [ ] How to start videos: command line, double-click, Open With, drag and drop ([AC-15.1](spec.md#ac-15-1))
-- [ ] How to make BlockBuster the default video app ([AC-15.2](spec.md#ac-15-2))
-- [ ] Control bar, seek bar, playlist, subtitles, resume, preferences ([AC-15.3](spec.md#ac-15-3))
-- [ ] A key table that matches the program, and how to change keys ([AC-15.4](spec.md#ac-15-4))
-- [ ] Hardware decoding setting and known limits ([AC-15.5](spec.md#ac-15-5))
+- [x] How to start videos: command line, double-click, Open With, drag and drop ([AC-15.1](spec.md#ac-15-1))
+- [x] How to make BlockBuster the default video app ([AC-15.2](spec.md#ac-15-2))
+- [x] Control bar, seek bar, playlist, subtitles, resume, preferences ([AC-15.3](spec.md#ac-15-3))
+- [x] A key table that matches the program, and how to change keys ([AC-15.4](spec.md#ac-15-4))
+- [x] Hardware decoding setting and known limits ([AC-15.5](spec.md#ac-15-5))
 
 ### Load the other videos of the folder ([FR-16](spec.md#fr-16-load-the-other-videos-of-the-folder))
 - [ ] Opening one file queues every other video of its folder in natural order; the opened one plays first ([AC-16.1](spec.md#ac-16-1))
@@ -141,13 +141,13 @@ Hover the bar to see a small picture of that moment.
 - [ ] The playlist panel shows the queued files; the switch explains itself ([AC-16.8](spec.md#ac-16-8))
 
 ### Tidy the saved positions ([FR-17](spec.md#fr-17-tidy-the-saved-positions))
-- [ ] Positions older than N days are dropped; N is a setting, default 7, 0 = never ([AC-17.1](spec.md#ac-17-1))
-- [ ] Positions at or past P % of the video, or of videos that ended, are dropped; P is a setting, default 95 ([AC-17.2](spec.md#ac-17-2))
-- [ ] The player stores each video's length to apply that; old entries only expire by age ([AC-17.3](spec.md#ac-17-3))
-- [ ] The rules run at start, when saving and on the button ([AC-17.4](spec.md#ac-17-4))
-- [ ] Two rows and a "Clean up saved positions now" button in the preferences ([AC-17.5](spec.md#ac-17-5))
-- [ ] Videos on unplugged drives keep their positions ([AC-17.6](spec.md#ac-17-6))
-- [ ] Settings are saved; the resume file stays readable by older versions ([AC-17.7](spec.md#ac-17-7))
+- [x] Positions older than N days are dropped; N is a setting, default 7, 0 = never ([AC-17.1](spec.md#ac-17-1))
+- [x] Positions at or past P % of the video, or of videos that ended, are dropped; P is a setting, default 95 ([AC-17.2](spec.md#ac-17-2))
+- [x] The player stores each video's length to apply that; old entries only expire by age ([AC-17.3](spec.md#ac-17-3))
+- [x] The rules run at start, when saving and on the button ([AC-17.4](spec.md#ac-17-4))
+- [x] Two rows and a "Clean up saved positions now" button in the preferences ([AC-17.5](spec.md#ac-17-5))
+- [x] Videos on unplugged drives keep their positions ([AC-17.6](spec.md#ac-17-6))
+- [x] Settings are saved; the resume file stays readable by older versions ([AC-17.7](spec.md#ac-17-7))
 
 ## Not part of version 1
 - Network shares, URLs and streams as a goal

@@ -113,7 +113,7 @@ fn filesystem_failures() {
   fs::write(&target, "{\"entries\":[]}").unwrap();
   std::os::unix::fs::symlink(&target, &file).unwrap();
   let mut store = ResumeStore::load(&file);
-  store.record_position("/a", 100.0, 1);
+  store.record_position("/a", 100.0, None, 1);
   store.save(&file).unwrap();
   assert!(!fs::symlink_metadata(&file)
     .unwrap()
@@ -134,15 +134,15 @@ fn a_read_only_folder_fails_the_write_and_the_next_one_retries() {
   }
   let file = folder.join("resume.json");
   let mut cache = ResumeCache::new(file.clone());
-  cache.record("/a", 100.0, None, 1).unwrap();
+  cache.record("/a", 100.0, None, None, 1).unwrap();
   fs::set_permissions(&folder, fs::Permissions::from_mode(0o500)).unwrap();
-  assert!(cache.record("/b", 100.0, None, 2).is_err());
+  assert!(cache.record("/b", 100.0, None, None, 2).is_err());
   assert!(
-    cache.record("/b", 100.0, None, 3).is_err(),
+    cache.record("/b", 100.0, None, None, 3).is_err(),
     "an identical position is tried again"
   );
   fs::set_permissions(&folder, fs::Permissions::from_mode(0o700)).unwrap();
-  assert!(cache.record("/b", 100.0, None, 4).unwrap());
+  assert!(cache.record("/b", 100.0, None, None, 4).unwrap());
   assert!(ResumeStore::load(&file).get("/b").is_some());
 }
 
@@ -153,7 +153,7 @@ fn a_clear_right_after_our_own_write_is_never_lost() {
     let folder = scratch_dir(&format!("race{}", round % 3));
     let file = folder.join("resume.json");
     let mut cache = ResumeCache::new(file.clone());
-    cache.record("/a", 100.0, None, 1).unwrap();
+    cache.record("/a", 100.0, None, None, 1).unwrap();
     let mut other = ResumeStore::load(&file);
     other.clear();
     other.save(&file).unwrap();

@@ -2,7 +2,7 @@
 
 [spec](spec.md) · [spec (readable)](spec-humanreadable.md) · [plan](plan.md) · [plan (readable)](plan-humanreadable.md) · [tasks](tasks.md) · [tasks (readable)](tasks-humanreadable.md)
 
-Status: In progress (FR-12 to FR-16 approved, FR-17 awaiting approval)
+Status: In progress (FR-12 to FR-17 approved, FR-17 on 2026-12-28)
 
 Covers [FR-1](spec.md#fr-1-instant-seeking) to [FR-11](spec.md#fr-11-build-and-release).
 
@@ -236,6 +236,12 @@ releases.
   an `AdwSpinRow` each and an `AdwButton` row "Clean up saved positions now" in the Resume group, which calls
   `session::clean_resume()` (like `clear_resume()`, respecting the running session) and shows an `AdwToast`-free label or
   dialog text with the number removed.
+- **Note:** `exists()` runs synchronously, only for entries the rules would remove.
+- **Implementation notes (T-57 to T-59):** `prune` also takes an `exists` check (asked only for entries the rules would
+  remove, so a save does not stat every file) and returns the kept entries and the number removed. A value outside its
+  range falls back to its default (AC-17.7) instead of being clamped. Stop still saves position 0 (a rewind, never
+  "watched"); only reaching the end of the file drops the entry. A position at or beyond P percent is not saved: it
+  removes the entry. The age and percent rules run when the session starts, on every save and on the button.
 - **One-time cleanup of the user's files:** not a feature, an operation: a Developer runs the same `prune` over
   `~/.local/share/blockbuster/resume.json` and the Flatpak file once, probing the length of each existing video with
   `ffprobe` and dropping the entries of our test runs (paths under `~/.cache/bb-*`, `/tmp`), after a backup copy.

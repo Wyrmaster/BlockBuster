@@ -2,7 +2,7 @@
 
 [spec](spec.md) · [spec (readable)](spec-humanreadable.md) · [plan](plan.md) · [plan (readable)](plan-humanreadable.md) · [tasks](tasks.md) · [tasks (readable)](tasks-humanreadable.md)
 
-Status: In progress (Steps 10 to 15 approved, Step 16 awaiting approval)
+Status: In progress (Steps 10 to 16 approved, Step 16 on 2026-12-28)
 
 
 ## Step 1: Setup
@@ -92,8 +92,8 @@ Status: In progress (Steps 10 to 15 approved, Step 16 awaiting approval)
 
 ## Step 13: Manual and release
 
-- [ ] <a id="t-50"></a>**T-50** README "Manual": starting videos (command line, double-click, Open With, drag and drop), default app, control bar, seek bar, playlist, tracks and subtitles, resume, preferences, hardware decoding, known limits; key table generated from `ACTIONS` between markers with the test `readme_key_table_is_current` ([FR-15](spec.md#fr-15-manual-in-the-readme), [AC-15.1](spec.md#ac-15-1), [AC-15.2](spec.md#ac-15-2), [AC-15.3](spec.md#ac-15-3), [AC-15.4](spec.md#ac-15-4), [AC-15.5](spec.md#ac-15-5))
-- [ ] <a id="t-51"></a>**T-51** README Debian section: apt build dependencies, `.deb` install, supported releases, Debian 12 uses the Flatpak ([FR-14](spec.md#fr-14-install-on-debian), [AC-14.6](spec.md#ac-14-6))
+- [x] <a id="t-50"></a>**T-50** README "Manual": starting videos (command line, double-click, Open With, drag and drop), default app, control bar, seek bar, playlist, tracks and subtitles, resume, preferences, hardware decoding, known limits; key table generated from `ACTIONS` between markers with the test `readme_key_table_is_current` ([FR-15](spec.md#fr-15-manual-in-the-readme), [AC-15.1](spec.md#ac-15-1), [AC-15.2](spec.md#ac-15-2), [AC-15.3](spec.md#ac-15-3), [AC-15.4](spec.md#ac-15-4), [AC-15.5](spec.md#ac-15-5))
+- [x] <a id="t-51"></a>**T-51** README Debian section: apt build dependencies, `.deb` install, supported releases, Debian 12 uses the Flatpak ([FR-14](spec.md#fr-14-install-on-debian), [AC-14.6](spec.md#ac-14-6))
 - [ ] <a id="t-52"></a>**T-52** Acceptance for FR-12 to FR-15 (headless, silent), full regression, metainfo release entry 1.1.0; the Technical Lead asks the user before the next tag ([FR-12](spec.md#fr-12-transport-buttons), [AC-12.1](spec.md#ac-12-1), [FR-13](spec.md#fr-13-customizable-keyboard-shortcuts), [AC-13.6](spec.md#ac-13-6), [FR-14](spec.md#fr-14-install-on-debian), [AC-14.2](spec.md#ac-14-2), [FR-15](spec.md#fr-15-manual-in-the-readme), [AC-15.4](spec.md#ac-15-4))
 
 Order: T-37 first (T-42 adds actions to its table). Steps 10, 11 and 12 can run in parallel after T-37 except where they touch the same file; T-46 (spike) comes before T-47. Step 14 is independent of Steps 10 to 12 and can start at once (it only touches `media_files.rs`, `session.rs`, the config and the preferences page: coordinate with T-40, which also edits the preferences). Step 13 comes last and its manual (T-50) must also describe FR-16.
@@ -110,8 +110,8 @@ Order: T-37 first (T-42 adds actions to its table). Steps 10, 11 and 12 can run 
 
 ## Step 16: Tidy the saved positions
 
-- [ ] <a id="t-57"></a>**T-57** Resume store: optional `duration` per entry, pure `prune` (age and percent rules, missing-file entries untouched), applied on load and on save; unit tests including old files without a length ([FR-17](spec.md#fr-17-tidy-the-saved-positions), [AC-17.1](spec.md#ac-17-1), [AC-17.2](spec.md#ac-17-2), [AC-17.3](spec.md#ac-17-3), [AC-17.4](spec.md#ac-17-4), [AC-17.6](spec.md#ac-17-6), [AC-17.7](spec.md#ac-17-7))
-- [ ] <a id="t-58"></a>**T-58** Session: store the length with the position, drop the entry when a file plays to its end; config keys `resume_forget_days` and `resume_watched_percent` ([FR-17](spec.md#fr-17-tidy-the-saved-positions), [AC-17.2](spec.md#ac-17-2), [AC-17.4](spec.md#ac-17-4), [AC-17.7](spec.md#ac-17-7))
-- [ ] <a id="t-59"></a>**T-59** Preferences: the two rows and the "Clean up saved positions now" button with the number removed; GUI test ([FR-17](spec.md#fr-17-tidy-the-saved-positions), [AC-17.5](spec.md#ac-17-5))
-- [ ] <a id="t-60"></a>**T-60** One-time cleanup of the two existing resume files (backup, probe lengths with ffprobe, drop test-run entries); report what was removed ([FR-17](spec.md#fr-17-tidy-the-saved-positions), [AC-17.1](spec.md#ac-17-1), [AC-17.2](spec.md#ac-17-2))
+- [x] <a id="t-57"></a>**T-57** Resume store: optional `duration` per entry, pure `prune` (age and percent rules, missing-file entries untouched), applied on load and on save; unit tests including old files without a length ([FR-17](spec.md#fr-17-tidy-the-saved-positions), [AC-17.1](spec.md#ac-17-1), [AC-17.2](spec.md#ac-17-2), [AC-17.3](spec.md#ac-17-3), [AC-17.4](spec.md#ac-17-4), [AC-17.6](spec.md#ac-17-6), [AC-17.7](spec.md#ac-17-7))
+- [x] <a id="t-58"></a>**T-58** Session: store the length with the position, drop the entry when a file plays to its end; config keys `resume_forget_days` and `resume_watched_percent` ([FR-17](spec.md#fr-17-tidy-the-saved-positions), [AC-17.2](spec.md#ac-17-2), [AC-17.4](spec.md#ac-17-4), [AC-17.7](spec.md#ac-17-7))
+- [x] <a id="t-59"></a>**T-59** Preferences: the two rows and the "Clean up saved positions now" button with the number removed; GUI test ([FR-17](spec.md#fr-17-tidy-the-saved-positions), [AC-17.5](spec.md#ac-17-5))
+- [x] <a id="t-60"></a>**T-60** One-time cleanup of the two existing resume files (backup, probe lengths with ffprobe, drop test-run entries); report what was removed ([FR-17](spec.md#fr-17-tidy-the-saved-positions), [AC-17.1](spec.md#ac-17-1), [AC-17.2](spec.md#ac-17-2)) **Done 2026-12-28:** backups `resume.json.bak-20261228-111232` next to both files; 17 test-run entries removed (host 18 to 2, Flatpak 10 to 9), Flatpak portal entries kept.
 

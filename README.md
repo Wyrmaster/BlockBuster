@@ -6,6 +6,188 @@ Author: Stefan Pichler
 
 License: [MIT](LICENSE), copyright 2026 Stefan Pichler.
 
+## Manual
+
+### Starting videos
+
+- **Command line:** `blockbuster video.mkv`, `blockbuster a.mkv b.mkv` or `blockbuster ~/Videos/Series`. Several files
+  or a folder become the playlist (a folder adds its media files, in natural order, without subfolders). With the
+  Flatpak use `flatpak run io.github.wyrmaster.BlockBuster video.mkv`.
+- **Second start:** if BlockBuster is already running, a second start does not open another window. It hands the files
+  to the running one.
+- **Double-click in the file manager:** works once BlockBuster is the default app for videos (see below).
+- **Open With:** right-click a video in Files, choose "Open With", then BlockBuster.
+- **Drag and drop:** drop video files or a folder on the window to play them. A subtitle file (`srt`, `ass`, `ssa`,
+  `vtt`, `sub`) dropped on the window is added to the playing video.
+- **Inside the player:** the menu in the header bar and the right-click menu have "Open Files..." and "Open Folder...".
+
+### Default app for videos
+
+On GNOME open Settings, then Apps, then Default Apps, and choose BlockBuster as the Video player. Or open Files,
+right-click a video, choose Properties, then Open With, select BlockBuster and press Set as default. Both the `.deb` and
+the Flatpak install the desktop file and the video types, so BlockBuster is offered in these lists.
+
+From a terminal (the desktop file is the same for the `.deb` and the Flatpak):
+
+```sh
+xdg-mime default io.github.wyrmaster.BlockBuster.desktop video/mp4 video/x-matroska video/webm
+```
+
+### Control bar
+
+The control bar sits over the bottom of the video and hides after 3 seconds without mouse movement while a video plays.
+It shows again when you move the mouse or press a key. From left to right:
+
+- **Previous**, **Back 10 s**, **Play/Pause**, **Forward 10 s**, **Next** and **Stop**. Hover over a button to see its
+  key. Previous and Next follow the playlist (repeat and shuffle count) and are greyed out when there is nothing to go
+  to. Stop pauses the video and rewinds it to the very first position; the file stays loaded and shows its first frame,
+  and Play starts again from the beginning.
+- the elapsed time, the seek bar and the total time,
+- the **tracks** button (see below),
+- the **volume** slider (0 to 130 %, 100 % is the original level).
+
+In a narrow window, Back, Forward and Stop move into the header menu.
+
+The header bar has the **Playlist** button and the main menu (open, preferences, About). A right click on the picture
+opens a menu with open, tracks, speed, aspect ratio, rotate, flip, always on top and screenshot.
+
+With the mouse: a single click on the picture pauses or plays, a double click toggles fullscreen, the wheel changes the
+volume, and dragging the picture moves the window. In fullscreen the pointer and the controls hide after 3 seconds.
+
+### Seek bar and preview
+
+Click the seek bar or drag it to jump. The picture follows while you drag, and the jump lands on the exact time, not on
+the nearest keyframe. Hovering over the seek bar shows a small preview of the frame at that time with its timestamp.
+The mouse wheel over the seek bar seeks by the small step. The keys seek by three steps (5, 30 and 60 seconds by
+default); you can change the steps in the preferences.
+
+### Playlist
+
+Open the playlist with the Playlist button in the header bar. The current file is marked. Each row has buttons to move it
+up or down and to remove it, and a click on a row plays it. The panel header has Previous, Next, a repeat button (off,
+repeat one, repeat all) and a shuffle button. When a file ends, the next one starts.
+
+### Videos of the same folder
+
+If you open exactly one file, BlockBuster also queues the other media files of its folder (no subfolders, no hidden
+files, natural order, so `ep2` comes before `ep10`). The file you opened plays first; the files before it are in front
+of it, so Previous works. Opening several files or a folder is not changed by this. You can turn it off with "Load other
+videos from the same folder" in the preferences. If the folder cannot be read (for example outside the folders the
+Flatpak may see), the opened file still plays alone, without an error.
+
+### Tracks and subtitles
+
+The tracks button in the control bar lists the audio tracks, the subtitle tracks (with "Off") and "Add subtitle file...".
+Subtitle files with the same name as the video, next to it, are loaded automatically. The keys `Shift+A` and `Shift+S`
+go to the next audio or subtitle track, `V` shows or hides the subtitles, and the delay keys move audio or subtitles in
+steps of 100 ms. The chosen audio and subtitle track of a file is remembered with its resume position. The subtitle size
+is set in the preferences.
+
+### Resume
+
+BlockBuster remembers where you stopped in each file and continues there (3 seconds earlier) the next time you open it.
+It starts from the beginning when less than 30 seconds were played or fewer than 30 seconds are left. The position is
+saved on pause, on seek, on closing and every 10 seconds. Stop rewinds to the start and saves that, so a stopped file
+opens from the start. The positions are in `~/.local/share/blockbuster` and the settings in `~/.config/blockbuster/config.json`
+(inside `~/.var/app/io.github.wyrmaster.BlockBuster` for the Flatpak). Turn resume off or clear the saved positions in
+the preferences.
+
+Saved positions tidy themselves up. A position is forgotten when it was saved more than N days ago (default 7; 0 means
+never), when it is at or beyond P percent of the video (default 95, from 50 to 100), or when the video played to its
+end. The player stores each video's length with its position for that; positions saved by earlier versions have no
+length and only expire by age until the video is played again. The limits are applied when BlockBuster starts, when a
+position is saved and when you press "Clean up saved positions now" in the preferences, which shows how many were
+removed. Positions of videos that no longer exist (for example on an unplugged drive) are never removed by these rules;
+only "Clear" removes everything. The two limits are the rows "Forget positions after N days" and "Treat as watched at
+P %" next to the Resume switch.
+
+### Preferences
+
+Open them with the main menu or `Ctrl+,`. The settings apply at once.
+
+- **Seek steps:** the small, medium and large step, 1 second to 10 minutes.
+- **Hardware decoding:** Automatic, Hardware or Software (see below). It applies to the next file or seek.
+- **Subtitle size:** in percent.
+- **Normalize loudness:** makes quiet videos louder and evens out loud and quiet parts. It is on by default; turn it off
+  for the original dynamics.
+- **Resume:** on or off, the two limits for forgetting saved positions (days and percent watched), a button to clean up
+  saved positions now and a button to forget all of them.
+- **Load other videos from the same folder:** on or off.
+- **Keyboard shortcuts:** the second page of the preferences lists every action with its keys. Click a row and press the
+  new key. `Escape` cancels and `Backspace` clears the key. An action can have several keys (use the + button). If the key
+  belongs to another action, BlockBuster asks whether to swap or cancel. Each row has a reset button, and "Reset all"
+  restores the defaults. Keys that text fields or the window system need cannot be used. Tooltips and menus show the
+  current keys.
+
+### Keyboard shortcuts
+
+These are the default keys. The keys `A` (next aspect ratio), `R` (rotate), `S` (screenshot) and `T` (always on top)
+are fixed and cannot be changed. The screenshot is saved as a PNG in the Pictures folder.
+
+<!-- keys:start -->
+| Group | Action | Default keys |
+| --- | --- | --- |
+| Playback | Play or pause | `Space` |
+| Playback | Faster | `C` |
+| Playback | Slower | `X` |
+| Playback | Normal speed | `Z` |
+| Playback | Next frame | `.` |
+| Playback | Previous frame | `,` |
+| Seeking | Seek back, small step | `Left` |
+| Seeking | Seek forward, small step | `Right` |
+| Seeking | Seek back, medium step | `Shift+Left` |
+| Seeking | Seek forward, medium step | `Shift+Right` |
+| Seeking | Seek back, large step | `Ctrl+Left` |
+| Seeking | Seek forward, large step | `Ctrl+Right` |
+| Seeking | Back 10 s (button step) | `Ctrl+Shift+Left` |
+| Seeking | Forward 10 s (button step) | `Ctrl+Shift+Right` |
+| Audio | Volume up | `Up` |
+| Audio | Volume down | `Down` |
+| Audio | Mute or unmute | `M` |
+| Audio | Audio earlier (100 ms) | `J` |
+| Audio | Audio later (100 ms) | `K` |
+| Audio | Reset audio delay | `Shift+J` |
+| Subtitles | Subtitles earlier (100 ms) | `G` |
+| Subtitles | Subtitles later (100 ms) | `H` |
+| Subtitles | Reset subtitle delay | `Shift+G` |
+| Audio | Next audio track | `Shift+A` |
+| Subtitles | Show or hide subtitles | `V` |
+| Subtitles | Next subtitle track | `Shift+S` |
+| Window | Fullscreen | `F`, `Enter` |
+| Window | Leave fullscreen | `Escape` |
+| Window | Open files | `Ctrl+O` |
+| Window | Open folder | `Ctrl+Shift+O` |
+| Window | Preferences | `Ctrl+,` |
+| Playlist | Next in playlist | `N` |
+| Playlist | Previous in playlist | `P` |
+| Playback | Stop | `Shift+Space` |
+<!-- keys:end -->
+
+The table is generated from the program. After a change to the default keys, run
+`BLOCKBUSTER_UPDATE_README=1 cargo test readme_key_table_is_current`; without the variable the test fails when the
+table is out of date.
+
+### Hardware decoding
+
+The setting "Hardware decoding" in the preferences has three modes. **Automatic** uses NVIDIA hardware decoding (NVDEC)
+where it works and software decoding otherwise. **Hardware** also tries VA-API, which is good for low power but seeks
+slower than software on some AMD GPUs. **Software** never uses the GPU. If hardware decoding fails in the middle of a
+file, playback continues in software. More detail is in "Building and running" below.
+
+### Known limits
+
+- **Always on top:** GTK 4 has no function for it and Wayland gives apps none. On X11 with `wmctrl` installed the key
+  `T` and the menu entry work. On Wayland (GNOME) BlockBuster shows a hint to use the window menu (`Alt+Space`) instead.
+- **Window position:** BlockBuster remembers the size and the maximized state of the window, but not its position. GTK 4
+  cannot read or set it, so the compositor decides.
+- **Flatpak and folders:** the Flatpak sees `~/Videos`, `~/Pictures`, `~/Downloads`, `/media` and `/run/media`. Files
+  chosen through the file dialog are always readable, but the other videos of their folder (and a subtitle next to
+  the video) are only found when the folder is one of these. To give it more, run
+  `flatpak override --user --filesystem=<folder> io.github.wyrmaster.BlockBuster`.
+- **Network and streams:** local files are the goal. Network shares may work through mpv, but there is no promise for the
+  seek speed.
+- **H.264 and HEVC in the Flatpak** need the `codecs-extra` extension (see "Flatpak" below).
+
 ## Building and running
 
 BlockBuster needs GTK 4.24, libadwaita 1.10 and mpv 2.5 or newer (Fedora 45 ships them). On Fedora, `mpv-devel` comes
@@ -63,6 +245,38 @@ Pushing a version tag `vMAJOR.MINOR.PATCH` makes the Release workflow build the 
 `blockbuster-vMAJOR.MINOR.PATCH.<run>.x86_64.flatpak` to the GitHub release (`<run>` is the CI run number). Install it
 with `flatpak install --user blockbuster-*.flatpak`; the bundle names the Flathub runtime repository, so the GNOME 51
 runtime is fetched automatically (after the `flatpak remote-add` step above if Flathub is not set up yet).
+
+## Debian and Ubuntu
+
+The release has a `.deb` for amd64 next to the Flatpak. It needs Debian 13 (trixie) or Ubuntu 25.04 or newer. Debian 12
+and Ubuntu 24.04 and older have libraries that are too old (GTK 4.18, libadwaita 1.7 and libmpv 0.40 are needed): use the
+Flatpak there, which brings its own libraries.
+
+Install the `.deb` from the release (the file name has the version and the CI build number):
+
+```sh
+sudo apt install ./blockbuster_1.1.0.5_amd64.deb
+```
+
+`apt` fetches the dependencies from the Debian repositories. `sudo apt remove blockbuster` removes the program; your
+settings and saved positions stay.
+
+To build it yourself on Debian 13 (or any machine with podman, the build runs in a `debian:trixie` container):
+
+```sh
+bash tools/deb-build.sh      # the last line printed is the path of the .deb, in ~/.cache/blockbuster-deb/out
+```
+
+Without podman, on a Debian 13 system, install the build dependencies and run the script in CI mode (it installs its
+own Rust toolchain through `rustup`, because Debian 13 ships rustc 1.85 and the crates need 1.92):
+
+```sh
+sudo apt install build-essential debhelper devscripts dpkg-dev pkg-config ca-certificates git rustup \
+  libgtk-4-dev libadwaita-1-dev libmpv-dev
+sudo BLOCKBUSTER_DEB_WORK=$HOME/.cache/blockbuster-deb bash tools/deb-build.sh --ci
+```
+
+The recipe is in `packaging/debian/`. The version is the git tag plus the build number (`tools/deb-version.sh`).
 
 ## Development
 

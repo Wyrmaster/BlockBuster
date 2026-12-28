@@ -4,3 +4,4 @@ target/
 build-dir/
 testmedia/
 packaging/flatpak/.build-manifest.yml
+tools/gui-test/__pycache__/

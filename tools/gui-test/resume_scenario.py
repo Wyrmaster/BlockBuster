@@ -123,15 +123,16 @@ def tracks_test(s, data, folder):
                   '-c:a', 'aac', multi], check=True)
   key = os.path.realpath(multi)
   os.makedirs(os.path.join(data, 'blockbuster'), exist_ok=True)
+  seeded = int(time.time()) - 60  # recent: older positions are forgotten at the start (FR-17)
   with open(os.path.join(data, 'blockbuster', 'resume.json'), 'w') as out:
-    json.dump({'version': 1, 'entries': [{'path': key, 'position': 0, 'aid': 2, 'sid': None, 'saved': 1}]}, out)
+    json.dump({'version': 1, 'entries': [{'path': key, 'position': 0, 'aid': 2, 'sid': None, 'saved': seeded}]}, out)
   app = launch(multi, data)
   try:
     focus(s)
     # The 10 s timer is the first save that includes the tracks. If the saved track had not been restored, it would
     # write the default (1) over the seeded 2.
     time.sleep(13)
-    ok = entries(data).get(key, {}).get('aid') == 2 and entries(data)[key]['saved'] > 1
+    ok = entries(data).get(key, {}).get('aid') == 2 and entries(data)[key]['saved'] > seeded
     check('saved audio track is restored and saved again', ok, str(entries(data).get(key)))
   finally:
     app.kill()

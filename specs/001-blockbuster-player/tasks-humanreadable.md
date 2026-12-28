@@ -2,9 +2,9 @@
 
 [spec](spec.md) · [spec (readable)](spec-humanreadable.md) · [plan](plan.md) · [plan (readable)](plan-humanreadable.md) · [tasks](tasks.md) · [tasks (readable)](tasks-humanreadable.md)
 
-Status: In progress (Steps 10 to 15 approved, Step 16 awaiting approval)
+Status: In progress (Steps 10 to 16 approved, Step 16 on 2026-12-28)
 
-Progress: 43 / 60
+Progress: 57 / 60
 
 
 ## Step 1: Setup (3 / 3)
@@ -89,9 +89,9 @@ Progress: 43 / 60
 - [x] **T-48** GitHub builds the `.deb` on a tag and attaches it to the release ([details](tasks.md#t-48)) (CI proof comes after the push)
 - [ ] **T-49** Install, start and remove it in a clean Debian 13 container ([details](tasks.md#t-49))
 
-## Step 13: Manual and release (0 / 3)
-- [ ] **T-50** The manual in the README with a key table checked against the program ([details](tasks.md#t-50))
-- [ ] **T-51** README section for Debian ([details](tasks.md#t-51))
+## Step 13: Manual and release (2 / 3)
+- [x] **T-50** The manual in the README with a key table checked against the program ([details](tasks.md#t-50))
+- [x] **T-51** README section for Debian ([details](tasks.md#t-51))
 - [ ] **T-52** Acceptance run, regression, release notes for 1.1.0 ([details](tasks.md#t-52))
 
 ## Step 14: Folder siblings (2 / 3)
@@ -102,9 +102,9 @@ Progress: 43 / 60
 ## Step 15: Track keys (1 / 1)
 - [x] **T-56** Keys for subtitles on/off, next subtitle track and next audio track, with a message naming the track ([details](tasks.md#t-56))
 
-## Step 16: Tidy the saved positions (0 / 4)
-- [ ] **T-57** Store each video's length and a rule that drops old or nearly finished positions ([details](tasks.md#t-57))
-- [ ] **T-58** The player saves the length, drops finished videos, and keeps the two limits as settings ([details](tasks.md#t-58))
-- [ ] **T-59** Preferences rows for the two limits and a "Clean up saved positions now" button ([details](tasks.md#t-59))
-- [ ] **T-60** One-time cleanup of your two existing files, with a backup ([details](tasks.md#t-60))
+## Step 16: Tidy the saved positions (4 / 4)
+- [x] **T-57** Store each video's length and a rule that drops old or nearly finished positions ([details](tasks.md#t-57))
+- [x] **T-58** The player saves the length, drops finished videos, and keeps the two limits as settings ([details](tasks.md#t-58))
+- [x] **T-59** Preferences rows for the two limits and a "Clean up saved positions now" button ([details](tasks.md#t-59))
+- [x] **T-60** One-time cleanup of your two existing files, with a backup ([details](tasks.md#t-60))
 

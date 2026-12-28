@@ -2,7 +2,7 @@
 
 [spec](spec.md) · [spec (readable)](spec-humanreadable.md) · [plan](plan.md) · [plan (readable)](plan-humanreadable.md) · [tasks](tasks.md) · [tasks (readable)](tasks-humanreadable.md)
 
-Status: In progress (FR-12 to FR-16 approved, FR-17 awaiting approval)
+Status: In progress (FR-12 to FR-17 approved, FR-17 on 2026-12-28)
 
 ## The idea in short
 We write the player in Rust. mpv (the engine behind many good players) decodes the video; GTK4 and libadwaita draw the

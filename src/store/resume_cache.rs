@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 use super::config::Config;
-use super::resume::{ResumeEntry, ResumeStore};
+use super::resume::{PruneRules, ResumeEntry, ResumeStore};
 
 /// What identifies a version of a file: every atomic write replaces the inode, and the size and time catch the rest.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -31,6 +31,8 @@ pub struct ResumeCache {
   path: PathBuf,
   store: ResumeStore,
   stamp: Option<Stamp>,
+  /// The FR-17 limits applied whenever a position is saved.
+  rules: PruneRules,
   /// The store holds a change that is not in the file yet (a write failed); the next record writes again.
   unsaved: bool,
 }
@@ -43,8 +45,35 @@ impl ResumeCache {
       path,
       store,
       stamp,
+      rules: PruneRules::default(),
       unsaved: false,
     }
+  }
+
+  /// The limits of the preferences, applied from the next save on.
+  pub fn set_rules(&mut self, rules: PruneRules) {
+    self.rules = rules;
+  }
+
+  /// Applies the limits to the saved positions now (start of the player, "Clean up saved positions now"); writes the
+  /// file when something went. Returns how many positions were removed. Entries of missing files stay.
+  pub fn clean(&mut self, now: u64) -> io::Result<usize> {
+    self.refresh();
+    let removed = self.store.prune(now, self.rules, file_exists);
+    if removed > 0 {
+      self.write()?;
+    }
+    Ok(removed)
+  }
+
+  /// Drops the position of `key` (the file played to its end); writes only when there was one.
+  pub fn forget(&mut self, key: &str) -> io::Result<()> {
+    self.refresh();
+    if self.store.get(key).is_none() {
+      return Ok(());
+    }
+    self.store.remove(key);
+    self.write()
   }
 
   /// Takes over what another writer (the preferences) did to the file. The stamp is taken before the file is read, so
@@ -83,23 +112,30 @@ impl ResumeCache {
     self.store.start_position(key, duration)
   }
 
-  /// Records the position and, when given, the tracks of `key`. Writes the file only when this differs from what is
-  /// stored (or an earlier write failed); returns whether it did.
+  /// Records the position (with the video's `duration` when known) and, when given, the tracks of `key`. Writes the
+  /// file only when this differs from what is stored (or an earlier write failed); returns whether it did. A position
+  /// at or beyond the watched limit removes the entry instead; the FR-17 rules also run over the other entries.
   pub fn record(
     &mut self,
     key: &str,
     position: f64,
+    duration: Option<f64>,
     tracks: Option<(Option<i64>, Option<i64>)>,
     now: u64,
   ) -> io::Result<bool> {
     self.refresh();
-    if !self.unsaved && unchanged(self.store.get(key), position, tracks) {
+    if self.rules.is_watched(position, duration) {
+      let existed = self.store.get(key).is_some();
+      return self.forget(key).map(|()| existed);
+    }
+    if !self.unsaved && unchanged(self.store.get(key), position, duration, tracks) {
       return Ok(false);
     }
-    self.store.record_position(key, position, now);
+    self.store.record_position(key, position, duration, now);
     if let Some((audio, subtitle)) = tracks {
       self.store.record_tracks(key, audio, subtitle, now);
     }
+    self.store.prune(now, self.rules, file_exists);
     self.write().map(|()| true)
   }
 
@@ -110,25 +146,34 @@ impl ResumeCache {
   }
 }
 
-/// Whether recording `position` and `tracks` would change `entry`.
+fn file_exists(path: &str) -> bool {
+  Path::new(path).exists()
+}
+
+/// Whether recording `position`, `duration` and `tracks` would change `entry`.
 fn unchanged(
   entry: Option<&ResumeEntry>,
   position: f64,
+  duration: Option<f64>,
   tracks: Option<(Option<i64>, Option<i64>)>,
 ) -> bool {
   let Some(entry) = entry else {
     return false;
   };
+  if duration.is_some() && entry.duration != duration {
+    return false;
+  }
   let tracks_same =
     tracks.is_none_or(|(audio, subtitle)| entry.audio == audio && entry.subtitle == subtitle);
   tracks_same && (entry.position - position).abs() < 0.05
 }
 
-/// `Config.resume`, re-read when `config.json` changes.
+/// `Config.resume` and the FR-17 limits, re-read when `config.json` changes.
 pub struct ResumeSwitch {
   path: PathBuf,
   stamp: Option<Stamp>,
   enabled: bool,
+  rules: PruneRules,
 }
 
 impl ResumeSwitch {
@@ -138,21 +183,33 @@ impl ResumeSwitch {
 
   fn at(path: PathBuf) -> Self {
     let stamp = stamp_of(&path);
-    let enabled = Config::load_from(&path).resume;
+    let config = Config::load_from(&path);
     Self {
       path,
       stamp,
-      enabled,
+      enabled: config.resume,
+      rules: config.prune_rules(),
+    }
+  }
+
+  fn refresh(&mut self) {
+    let stamp = stamp_of(&self.path);
+    if stamp != self.stamp {
+      let config = Config::load_from(&self.path);
+      self.enabled = config.resume;
+      self.rules = config.prune_rules();
+      self.stamp = stamp;
     }
   }
 
   pub fn enabled(&mut self) -> bool {
-    let stamp = stamp_of(&self.path);
-    if stamp != self.stamp {
-      self.enabled = Config::load_from(&self.path).resume;
-      self.stamp = stamp;
-    }
+    self.refresh();
     self.enabled
+  }
+
+  pub fn rules(&mut self) -> PruneRules {
+    self.refresh();
+    self.rules
   }
 }
 
@@ -171,11 +228,17 @@ mod tests {
   fn an_unchanged_record_does_not_write() {
     let dir = scratch("same");
     let mut cache = ResumeCache::new(dir.join("resume.json"));
-    assert!(cache.record("/a", 10.0, Some((Some(1), None)), 1).unwrap());
-    assert!(!cache.record("/a", 10.0, Some((Some(1), None)), 2).unwrap());
-    assert!(!cache.record("/a", 10.0, None, 3).unwrap());
-    assert!(cache.record("/a", 12.0, None, 4).unwrap());
-    assert!(cache.record("/a", 12.0, Some((Some(2), None)), 5).unwrap());
+    assert!(cache
+      .record("/a", 10.0, None, Some((Some(1), None)), 1)
+      .unwrap());
+    assert!(!cache
+      .record("/a", 10.0, None, Some((Some(1), None)), 2)
+      .unwrap());
+    assert!(!cache.record("/a", 10.0, None, None, 3).unwrap());
+    assert!(cache.record("/a", 12.0, None, None, 4).unwrap());
+    assert!(cache
+      .record("/a", 12.0, None, Some((Some(2), None)), 5)
+      .unwrap());
     let _ = std::fs::remove_dir_all(&dir);
   }
 
@@ -184,13 +247,13 @@ mod tests {
     let dir = scratch("clear");
     let path = dir.join("resume.json");
     let mut cache = ResumeCache::new(path.clone());
-    cache.record("/a", 10.0, None, 1).unwrap();
+    cache.record("/a", 10.0, None, None, 1).unwrap();
     let mut other = ResumeStore::load(&path);
     other.clear();
     std::thread::sleep(std::time::Duration::from_millis(20));
     other.save(&path).unwrap();
     assert!(cache.entry("/a").is_none());
-    cache.record("/b", 5.0, None, 2).unwrap();
+    cache.record("/b", 5.0, None, None, 2).unwrap();
     let on_disk = ResumeStore::load(&path);
     assert!(on_disk.get("/a").is_none());
     assert!(on_disk.get("/b").is_some());
@@ -202,7 +265,7 @@ mod tests {
     let dir = scratch("own-clear");
     let path = dir.join("resume.json");
     let mut cache = ResumeCache::new(path.clone());
-    cache.record("/a", 10.0, None, 1).unwrap();
+    cache.record("/a", 10.0, None, None, 1).unwrap();
     cache.clear().unwrap();
     assert!(ResumeStore::load(&path).get("/a").is_none());
     assert!(cache.entry("/a").is_none());
@@ -224,20 +287,35 @@ mod tests {
   }
 
   #[test]
+  fn the_switch_follows_the_limits_of_the_config_file() {
+    let dir = scratch("limits");
+    let path = dir.join("config.json");
+    let mut switch = ResumeSwitch::at(path.clone());
+    assert_eq!(switch.rules(), PruneRules::default());
+    let mut config = Config::load_from(&path);
+    config.resume_forget_days = 3;
+    config.resume_watched_percent = 80;
+    std::thread::sleep(std::time::Duration::from_millis(20));
+    config.save_to(&path).unwrap();
+    assert_eq!(switch.rules(), PruneRules::new(3, 80));
+    let _ = std::fs::remove_dir_all(&dir);
+  }
+
+  #[test]
   fn a_failed_write_is_retried_with_the_same_position() {
     use std::os::unix::fs::PermissionsExt;
     let dir = scratch("retry");
     let path = dir.join("resume.json");
     let mut cache = ResumeCache::new(path.clone());
-    cache.record("/a", 10.0, None, 1).unwrap();
+    cache.record("/a", 10.0, None, None, 1).unwrap();
     std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o500)).unwrap();
     let can_fail = std::fs::write(dir.join("probe"), b"").is_err();
-    let failed = cache.record("/b", 20.0, None, 2);
+    let failed = cache.record("/b", 20.0, None, None, 2);
     std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700)).unwrap();
     if can_fail {
       assert!(failed.is_err());
       assert!(ResumeStore::load(&path).get("/b").is_none());
-      assert!(cache.record("/b", 20.0, None, 3).unwrap());
+      assert!(cache.record("/b", 20.0, None, None, 3).unwrap());
       assert!(ResumeStore::load(&path).get("/b").is_some());
     }
     let _ = std::fs::remove_dir_all(&dir);
@@ -250,7 +328,7 @@ mod tests {
     let mut cache = ResumeCache::new(path.clone());
     for round in 0..50 {
       cache
-        .record("/a", 10.0 + f64::from(round), None, 1)
+        .record("/a", 10.0 + f64::from(round), None, None, 1)
         .unwrap();
       let mut other = ResumeStore::load(&path);
       other.clear();
@@ -267,7 +345,94 @@ mod tests {
     std::fs::create_dir(&path).unwrap();
     let mut cache = ResumeCache::new(path);
     assert!(cache.entry("/a").is_none());
-    assert!(cache.record("/a", 10.0, None, 1).is_err());
+    assert!(cache.record("/a", 10.0, None, None, 1).is_err());
+    let _ = std::fs::remove_dir_all(&dir);
+  }
+
+  fn touch(dir: &Path, name: &str) -> String {
+    let file = dir.join(name);
+    std::fs::write(&file, b"").unwrap();
+    file.to_string_lossy().into_owned()
+  }
+
+  #[test]
+  fn a_watched_position_removes_the_entry_and_only_writes_when_there_was_one() {
+    let dir = scratch("watched");
+    let path = dir.join("resume.json");
+    let file = touch(&dir, "a.mkv");
+    let mut cache = ResumeCache::new(path.clone());
+    assert!(cache.record(&file, 50.0, Some(100.0), None, 1).unwrap());
+    assert!(cache.record(&file, 96.0, Some(100.0), None, 2).unwrap());
+    assert!(ResumeStore::load(&path).get(&file).is_none());
+    assert!(!cache.record(&file, 97.0, Some(100.0), None, 3).unwrap());
+    let _ = std::fs::remove_dir_all(&dir);
+  }
+
+  #[test]
+  fn a_rewind_to_zero_is_kept() {
+    let dir = scratch("rewind");
+    let path = dir.join("resume.json");
+    let file = touch(&dir, "a.mkv");
+    let mut cache = ResumeCache::new(path.clone());
+    cache.record(&file, 50.0, Some(100.0), None, 1).unwrap();
+    assert!(cache.record(&file, 0.0, Some(100.0), None, 2).unwrap());
+    assert_eq!(ResumeStore::load(&path).get(&file).unwrap().position, 0.0);
+    let _ = std::fs::remove_dir_all(&dir);
+  }
+
+  #[test]
+  fn forget_drops_the_entry() {
+    let dir = scratch("forget");
+    let path = dir.join("resume.json");
+    let mut cache = ResumeCache::new(path.clone());
+    cache.record("/a", 10.0, None, None, 1).unwrap();
+    cache.forget("/a").unwrap();
+    cache.forget("/never").unwrap();
+    assert!(ResumeStore::load(&path).get("/a").is_none());
+    let _ = std::fs::remove_dir_all(&dir);
+  }
+
+  #[test]
+  fn a_save_applies_the_rules_to_the_other_entries() {
+    let dir = scratch("onsave");
+    let path = dir.join("resume.json");
+    let old = touch(&dir, "old.mkv");
+    let gone = "/no/such/old.mkv";
+    let mut cache = ResumeCache::new(path.clone());
+    cache.record(&old, 50.0, None, None, 1).unwrap();
+    cache.record(gone, 50.0, None, None, 1).unwrap();
+    let day = 86_400;
+    cache.set_rules(PruneRules::new(7, 95));
+    cache.record("/b", 20.0, None, None, 30 * day).unwrap();
+    let on_disk = ResumeStore::load(&path);
+    assert!(on_disk.get(&old).is_none());
+    assert!(on_disk.get(gone).is_some());
+    assert!(on_disk.get("/b").is_some());
+    let _ = std::fs::remove_dir_all(&dir);
+  }
+
+  #[test]
+  fn clean_reports_the_number_removed_and_writes_once() {
+    let dir = scratch("clean");
+    let path = dir.join("resume.json");
+    let (a, b) = (touch(&dir, "a.mkv"), touch(&dir, "b.mkv"));
+    let mut cache = ResumeCache::new(path.clone());
+    cache.record(&a, 10.0, Some(1000.0), None, 1).unwrap();
+    cache.record(&b, 20.0, Some(1000.0), None, 2).unwrap();
+    cache.set_rules(PruneRules::new(7, 95));
+    assert_eq!(cache.clean(3).unwrap(), 0);
+    assert_eq!(cache.clean(100 * 86_400).unwrap(), 2);
+    assert!(ResumeStore::load(&path).is_empty());
+    let _ = std::fs::remove_dir_all(&dir);
+  }
+
+  #[test]
+  fn a_newly_known_length_is_written_even_when_the_position_is_the_same() {
+    let dir = scratch("length");
+    let mut cache = ResumeCache::new(dir.join("resume.json"));
+    assert!(cache.record("/a", 10.0, None, None, 1).unwrap());
+    assert!(cache.record("/a", 10.0, Some(100.0), None, 2).unwrap());
+    assert!(!cache.record("/a", 10.0, Some(100.0), None, 3).unwrap());
     let _ = std::fs::remove_dir_all(&dir);
   }
 }

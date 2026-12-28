@@ -22,6 +22,7 @@ use crate::player::engine::Engine;
 use crate::player::engine_events::PlayerEvent;
 use crate::player::tracks::{self, TrackKind};
 use crate::playlist::Playlist;
+use crate::store::config::Config;
 use crate::store::resume::{ResumeStore, SAVE_INTERVAL_SECS};
 use crate::store::resume_cache::{ResumeCache, ResumeSwitch};
 
@@ -87,6 +88,7 @@ pub fn install(engine: &Rc<Engine>, split: &adw::OverlaySplitView) -> Rc<Session
     }
   });
   split.set_sidebar(Some(session.panel.widget()));
+  session.clean(false);
   session.connect(engine);
   CURRENT.with_borrow_mut(|current| *current = Some(session.clone()));
   session
@@ -143,6 +145,13 @@ pub fn shutdown() {
 /// the next file loads.
 pub fn clear_resume() {
   with_session(|session| session.clear_resume());
+}
+
+/// "Clean up saved positions now" (FR-17): applies the age and watched limits at once and returns how many saved
+/// positions were removed. The video that plays now keeps its position while it is below the watched limit.
+pub fn clean_resume() -> usize {
+  let session = CURRENT.with_borrow(Clone::clone);
+  session.map_or(0, |session| session.clean(true))
 }
 
 /// FR-16: exactly one path that is a file (not a folder, not a subtitle), and the switch is on.
@@ -461,9 +470,10 @@ impl Session {
     }
   }
 
-  /// The file played to its end: it starts over next time, and the next item plays (a replay with repeat one).
+  /// The file played to its end: its saved position goes (it starts over next time, FR-17), and the next item plays
+  /// (a replay with repeat one).
   fn on_end(&self) {
-    self.mark_finished();
+    self.forget_finished();
     let next = self
       .playlist
       .borrow_mut()
@@ -501,20 +511,29 @@ impl Session {
     }
   }
 
+  /// Marks the loaded file as finished (nothing is saved for it until the user seeks again) and returns its key,
+  /// unless it was finished already or the saved positions were cleared.
+  fn finish_loaded(&self) -> Option<String> {
+    let mut loaded = self.loaded.borrow_mut();
+    let loaded = loaded.as_mut().filter(|loaded| !loaded.finished)?;
+    loaded.finished = true;
+    (!loaded.blocked).then(|| loaded.key.clone())
+  }
+
+  /// Stop: the file is rewound, and the position 0 is saved so it reopens from its start.
   fn mark_finished(&self) {
-    let key = {
-      let mut loaded = self.loaded.borrow_mut();
-      let Some(loaded) = loaded.as_mut().filter(|loaded| !loaded.finished) else {
-        return;
-      };
-      loaded.finished = true;
-      if loaded.blocked {
-        return;
-      }
-      loaded.key.clone()
-    };
-    if self.resume_enabled() {
+    if let Some(key) = self.finish_loaded().filter(|_| self.resume_enabled()) {
       self.record(&key, 0.0, None);
+    }
+  }
+
+  /// The file played to its end: its entry is dropped.
+  fn forget_finished(&self) {
+    let Some(key) = self.finish_loaded().filter(|_| self.resume_enabled()) else {
+      return;
+    };
+    if let Err(error) = self.cache.borrow_mut().forget(&key) {
+      glib::g_warning!(LOG_DOMAIN, "could not drop the saved position: {error}");
     }
   }
 
@@ -594,12 +613,33 @@ impl Session {
   }
 
   fn record(&self, key: &str, position: f64, tracks: Option<(Option<i64>, Option<i64>)>) {
-    let result = self
-      .cache
-      .borrow_mut()
-      .record(key, position, tracks, unix_now());
+    let duration = self.engine().and_then(|engine| engine.duration());
+    let rules = self.switch.borrow_mut().rules();
+    let mut cache = self.cache.borrow_mut();
+    cache.set_rules(rules);
+    let result = cache.record(key, position, duration, tracks, unix_now());
+    drop(cache);
     if let Err(error) = result {
       glib::g_warning!(LOG_DOMAIN, "could not save the resume position: {error}");
+    }
+  }
+
+  /// Applies the FR-17 limits to the saved positions: from the config file when `fresh`, else as the cache last read
+  /// it. Returns how many were removed.
+  fn clean(&self, fresh: bool) -> usize {
+    let rules = if fresh {
+      Config::load().prune_rules()
+    } else {
+      self.switch.borrow_mut().rules()
+    };
+    let mut cache = self.cache.borrow_mut();
+    cache.set_rules(rules);
+    match cache.clean(unix_now()) {
+      Ok(removed) => removed,
+      Err(error) => {
+        glib::g_warning!(LOG_DOMAIN, "could not clean the saved positions: {error}");
+        0
+      }
     }
   }
 
