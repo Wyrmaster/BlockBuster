@@ -45,6 +45,9 @@ pub struct Snapshot {
   pub duration: Option<f64>,
   /// 0.0 to 1.0
   pub volume: f64,
+  /// The playlist has an item before or after the current one (repeat and shuffle respected).
+  pub can_go_previous: bool,
+  pub can_go_next: bool,
 }
 
 impl Snapshot {
@@ -55,6 +58,8 @@ impl Snapshot {
       title: String::new(),
       duration: None,
       volume: 1.0,
+      can_go_previous: false,
+      can_go_next: false,
     }
   }
 }
@@ -65,6 +70,8 @@ pub enum Changed {
   PlaybackStatus,
   Metadata,
   Volume,
+  CanGoPrevious,
+  CanGoNext,
 }
 
 pub fn changes(old: &Snapshot, new: &Snapshot) -> Vec<Changed> {
@@ -77,6 +84,12 @@ pub fn changes(old: &Snapshot, new: &Snapshot) -> Vec<Changed> {
   }
   if (old.volume - new.volume).abs() > f64::EPSILON {
     changed.push(Changed::Volume);
+  }
+  if old.can_go_previous != new.can_go_previous {
+    changed.push(Changed::CanGoPrevious);
+  }
+  if old.can_go_next != new.can_go_next {
+    changed.push(Changed::CanGoNext);
   }
   changed
 }
@@ -140,6 +153,8 @@ mod tests {
       title: "A".into(),
       duration: Some(90.5),
       volume: 0.5,
+      can_go_previous: false,
+      can_go_next: true,
     }
   }
 
@@ -165,6 +180,25 @@ mod tests {
       changes(&playing(), &other),
       [Changed::Metadata, Changed::Volume]
     );
+  }
+
+  #[test]
+  fn after_stop_the_file_stays_loaded_and_shows_as_paused() {
+    let mut stopped = playing();
+    stopped.status = Status::of(true, true);
+    assert_eq!(stopped.status, Status::Paused);
+    assert_eq!(changes(&playing(), &stopped), [Changed::PlaybackStatus]);
+  }
+
+  #[test]
+  fn neighbour_flags_are_reported_when_they_change() {
+    let mut other = playing();
+    other.can_go_previous = true;
+    assert_eq!(changes(&playing(), &other), [Changed::CanGoPrevious]);
+    other.can_go_previous = false;
+    other.can_go_next = false;
+    assert_eq!(changes(&playing(), &other), [Changed::CanGoNext]);
+    assert!(!Snapshot::empty().can_go_next && !Snapshot::empty().can_go_previous);
   }
 
   #[test]

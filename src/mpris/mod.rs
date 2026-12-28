@@ -24,7 +24,7 @@ use crate::player::engine_events::PlayerEvent;
 use crate::ui::session;
 
 const LOG_DOMAIN: &str = "blockbuster";
-const POLL_INTERVAL: Duration = Duration::from_millis(500);
+const POLL_INTERVAL: Duration = Duration::from_millis(250);
 const PROPERTIES: &str = "org.freedesktop.DBus.Properties";
 
 thread_local! {
@@ -121,6 +121,7 @@ impl Mpris {
       return Snapshot::empty();
     };
     let mpv = engine.handle();
+    let (can_go_previous, can_go_next) = session::neighbours();
     Snapshot {
       status: Status::of(engine.has_file(), engine.is_paused()),
       path: mpv.get_property::<String>("path").unwrap_or_default(),
@@ -129,6 +130,8 @@ impl Mpris {
         .unwrap_or_default(),
       duration: engine.duration(),
       volume: engine.volume_percent() / 100.0,
+      can_go_previous,
+      can_go_next,
     }
   }
 
@@ -207,6 +210,8 @@ impl Mpris {
       "PlaybackStatus" => snapshot.status.as_str().to_variant(),
       "Metadata" => model::metadata(&snapshot),
       "Volume" => snapshot.volume.to_variant(),
+      "CanGoPrevious" => snapshot.can_go_previous.to_variant(),
+      "CanGoNext" => snapshot.can_go_next.to_variant(),
       "Position" => self
         .engine()
         .and_then(|engine| engine.position())
@@ -238,6 +243,8 @@ fn changed_params(changed: &[Changed], now: &Snapshot) -> Variant {
       Changed::PlaybackStatus => ("PlaybackStatus", now.status.as_str().to_variant()),
       Changed::Metadata => ("Metadata", model::metadata(now)),
       Changed::Volume => ("Volume", now.volume.to_variant()),
+      Changed::CanGoPrevious => ("CanGoPrevious", now.can_go_previous.to_variant()),
+      Changed::CanGoNext => ("CanGoNext", now.can_go_next.to_variant()),
     })
     .map(|(name, value)| (name.to_string(), value))
     .collect();
@@ -251,7 +258,7 @@ enum Transport {
   Play,
   Pause,
   PlayPause,
-  /// Only pauses: the file stays loaded, so the frame and position are kept.
+  /// Like the Stop button: pauses and rewinds the loaded file to position 0; the file and the playlist stay.
   Stop,
   Next,
   Previous,
@@ -279,9 +286,9 @@ impl Transport {
   fn pause_after(self, paused: bool) -> Option<bool> {
     match self {
       Self::Play => Some(false),
-      Self::Pause | Self::Stop => Some(true),
+      Self::Pause => Some(true),
       Self::PlayPause => Some(!paused),
-      Self::Next | Self::Previous => None,
+      Self::Next | Self::Previous | Self::Stop => None,
     }
   }
 
@@ -289,6 +296,7 @@ impl Transport {
     match self {
       Self::Next => session::next(),
       Self::Previous => session::previous(),
+      Self::Stop => session::stop(),
       _ => {
         if let Some(pause) = self.pause_after(engine.is_paused()) {
           set_pause(engine, pause);
@@ -393,9 +401,8 @@ fn root_property(property: &str) -> Variant {
   }
 }
 
-/// The Player interface's constant parts. The `Can*` flags are always true: Next and Previous have no cheap way to
-/// ask the playlist for a neighbour and do nothing when there is none, and play, pause and seek work whenever a file
-/// is loaded (and are harmless without one).
+/// The Player interface's constant parts. `CanGoNext` and `CanGoPrevious` are not among them (they come from the
+/// playlist, see `Snapshot`); play, pause and seek work whenever a file is loaded (and are harmless without one).
 fn player_flag(property: &str) -> Variant {
   match property {
     "Rate" | "MinimumRate" | "MaximumRate" => 1.0_f64.to_variant(),
@@ -464,7 +471,7 @@ mod tests {
   fn transport_commands_set_pause() {
     assert_eq!(Transport::Play.pause_after(true), Some(false));
     assert_eq!(Transport::Pause.pause_after(false), Some(true));
-    assert_eq!(Transport::Stop.pause_after(false), Some(true));
+    assert_eq!(Transport::Stop.pause_after(false), None);
     assert_eq!(Transport::PlayPause.pause_after(true), Some(false));
     assert_eq!(Transport::PlayPause.pause_after(false), Some(true));
     assert_eq!(Transport::Next.pause_after(false), None);

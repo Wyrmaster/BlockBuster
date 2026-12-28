@@ -7,7 +7,7 @@ use std::time::Duration;
 use adw::prelude::*;
 use gtk::{gio, glib};
 
-use super::session;
+use super::{keys, session};
 use crate::keymap::{self, SeekStep, SeekSteps};
 use crate::player::engine::Engine;
 use crate::player::hwdec::HwDecoding;
@@ -20,20 +20,23 @@ const LOG_DOMAIN: &str = "blockbuster";
 fn apply_stored(engine: &Engine) {
   let config = Config::load();
   keymap::set_seek_steps(config.seek_steps);
+  keys::apply_shortcuts(config.shortcuts);
+  session::set_folder_siblings(config.load_folder_siblings);
   report(engine.set_subtitle_settings(config.subtitles));
   report(engine.set_loudness_normalization(config.normalize_loudness));
 }
 
-/// Adds `win.preferences` (menu item and Ctrl+,) and applies the stored preferences to the engine.
+/// Adds `win.preferences` (menu item; the key comes from the key map) and applies the stored preferences to the engine.
 pub fn install(window: &adw::ApplicationWindow, engine: &Rc<Engine>) {
+  match window.application() {
+    Some(app) => keys::bind_application(app.upcast_ref()),
+    None => glib::g_warning!(LOG_DOMAIN, "the window has no application: no accelerators"),
+  }
   apply_stored(engine);
   let action = gio::SimpleAction::new("preferences", None);
   let (parent, engine) = (window.clone(), engine.clone());
   action.connect_activate(move |_, _| show(&parent, &engine));
   window.add_action(&action);
-  if let Some(app) = window.application() {
-    app.set_accels_for_action("win.preferences", &["<Control>comma"]);
-  }
 }
 
 /// Opens the preferences window over `parent`.
@@ -42,7 +45,10 @@ pub fn show(parent: &adw::ApplicationWindow, engine: &Rc<Engine>) {
     return;
   }
   let config = Config::load();
-  let page = adw::PreferencesPage::new();
+  let page = adw::PreferencesPage::builder()
+    .title("Settings")
+    .icon_name("preferences-system-symbolic")
+    .build();
   page.add(&seek_group(&config));
   page.add(&playback_group(&config, engine));
   page.add(&resume_group(&config));
@@ -52,12 +58,23 @@ pub fn show(parent: &adw::ApplicationWindow, engine: &Rc<Engine>) {
     .search_enabled(false)
     .build();
   dialog.add(&page);
+  dialog.add(&super::shortcuts_page::page());
+  let window = parent.downgrade();
+  dialog.connect_closed(move |_| {
+    // Focus would return to the header menu button, where Space opens the menu instead of pausing.
+    let window = window.clone();
+    glib::idle_add_local_once(move || {
+      if let Some(window) = window.upgrade() {
+        gtk::prelude::GtkWindowExt::set_focus(&window, None::<&gtk::Widget>);
+      }
+    });
+  });
   dialog.present(Some(parent));
 }
 
 /// Reloads the config, applies the change and saves it, so two open dialogs cannot overwrite each other's fields. A
 /// failed save is logged and the change stays live for this session.
-fn update(change: impl FnOnce(&mut Config)) {
+pub(super) fn update(change: impl FnOnce(&mut Config)) {
   let mut config = Config::load();
   change(&mut config);
   if let Err(error) = config.save() {
@@ -212,6 +229,7 @@ fn general_group(config: &Config) -> adw::PreferencesGroup {
     .active(config.load_folder_siblings)
     .build();
   switch.connect_active_notify(move |row| {
+    session::set_folder_siblings(row.is_active());
     update(|config| config.load_folder_siblings = row.is_active());
   });
   group.add(&switch);

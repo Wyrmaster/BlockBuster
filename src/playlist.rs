@@ -229,6 +229,22 @@ impl Playlist {
     self.current()
   }
 
+  /// Whether the next button has an item to go to: one follows the current item in the play order, or repeat all
+  /// wraps around. Exactly when `next` returns an item. False without a current item.
+  pub fn has_next(&self) -> bool {
+    self
+      .pos
+      .is_some_and(|pos| pos + 1 < self.order.len() || self.repeat == Repeat::All)
+  }
+
+  /// Whether the previous button has an item to go to: one precedes the current item in the play order, or repeat all
+  /// wraps around. Exactly when `previous` returns an item. False without a current item.
+  pub fn has_previous(&self) -> bool {
+    self
+      .pos
+      .is_some_and(|pos| pos > 0 || self.repeat == Repeat::All)
+  }
+
   fn wrap_around(&mut self) {
     if self.shuffle && self.order.len() > 1 {
       // A new round must not start with the item that just ended it.
@@ -376,6 +392,52 @@ mod tests {
     assert_eq!(playlist.next(), None);
     assert_eq!(playlist.previous(), None);
     assert_eq!(playlist.next_on_end(), None);
+  }
+
+  fn assert_queries_match_moves(playlist: &Playlist) {
+    for index in 0..playlist.len() {
+      let mut at = playlist.clone();
+      at.select(index);
+      let (next, previous) = (at.has_next(), at.has_previous());
+      assert_eq!(at.clone().next().is_some(), next);
+      assert_eq!(at.clone().previous().is_some(), previous);
+    }
+  }
+
+  #[test]
+  fn neighbour_queries_agree_with_next_and_previous() {
+    for seed in SEEDS {
+      for repeat in [Repeat::Off, Repeat::One, Repeat::All] {
+        for shuffle in [false, true] {
+          for count in 0..4 {
+            let mut playlist = list_seeded(count, seed);
+            playlist.set_repeat(repeat);
+            playlist.set_shuffle(shuffle);
+            assert_queries_match_moves(&playlist);
+          }
+        }
+      }
+    }
+  }
+
+  #[test]
+  fn neighbours_at_the_edges_follow_repeat() {
+    let mut playlist = list(3);
+    assert!(!playlist.has_previous());
+    assert!(playlist.has_next());
+    playlist.select(2);
+    assert!(playlist.has_previous());
+    assert!(!playlist.has_next());
+    playlist.set_repeat(Repeat::One);
+    assert!(!playlist.has_next());
+    playlist.set_repeat(Repeat::All);
+    assert!(playlist.has_next());
+    playlist.select(0);
+    assert!(playlist.has_previous());
+    let mut single = list(1);
+    assert!(!single.has_next() && !single.has_previous());
+    single.set_repeat(Repeat::All);
+    assert!(single.has_next() && single.has_previous());
   }
 
   #[test]

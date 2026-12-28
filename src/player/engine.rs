@@ -37,6 +37,12 @@ pub struct Engine {
   /// The delays last asked for, in milliseconds (see `volume`).
   pub(super) sub_delay_ms: Cell<i32>,
   pub(super) audio_delay_ms: Cell<i32>,
+  /// The subtitle track that showed last, for the key that turns subtitles back on after they were turned off.
+  pub(super) last_subtitle: Rc<Cell<Option<i64>>>,
+  /// The track last asked for (`Some(None)` is off) until the track list shows it: quick key presses must not read the
+  /// state from before the previous press. Cleared with `last_subtitle` when a file loads.
+  pub(super) pending_audio: Rc<Cell<Option<Option<i64>>>>,
+  pub(super) pending_subtitle: Rc<Cell<Option<Option<i64>>>>,
   /// Called with the `path` of every file mpv has finished loading, whatever started the load, for parts of the UI
   /// that follow the file (the seek bar previews).
   load_hooks: LoadHooks,
@@ -65,6 +71,20 @@ impl Engine {
       Rc::downgrade(&mpv),
     ))));
     let load_hooks = LoadHooks::default();
+    let last_subtitle = Rc::new(Cell::new(None));
+    let pending_audio = Rc::new(Cell::new(None));
+    let pending_subtitle = Rc::new(Cell::new(None));
+    // First in the list, so it runs before the hooks that restore the tracks of a file.
+    let (last, audio, subtitle) = (
+      last_subtitle.clone(),
+      pending_audio.clone(),
+      pending_subtitle.clone(),
+    );
+    load_hooks.borrow_mut().push(Box::new(move |_| {
+      last.set(None);
+      audio.set(None);
+      subtitle.set(None);
+    }));
     let event_hooks = EventHooks::default();
     spawn_event_task(
       receiver,
@@ -83,6 +103,9 @@ impl Engine {
       volume: Cell::new(VOLUME_DEFAULT),
       sub_delay_ms: Cell::new(0),
       audio_delay_ms: Cell::new(0),
+      last_subtitle,
+      pending_audio,
+      pending_subtitle,
       load_hooks,
       event_hooks,
     })

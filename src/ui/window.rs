@@ -1,6 +1,6 @@
 use std::rc::Rc;
 
-use super::{about, adaptive, chrome, css, menu, open_dialogs, playlist_panel, session};
+use super::{about, adaptive, chrome, css, menu, open_dialogs, playlist_panel, session, transport};
 use crate::app::{APP_ID, APP_NAME};
 use crate::player::engine::Engine;
 use crate::player::error::PlayerError;
@@ -45,6 +45,7 @@ fn build(app: &adw::Application, engine: &Rc<Engine>) -> adw::ApplicationWindow 
     .default_height(650)
     .content(&view)
     .build();
+  transport::install_actions(&window, engine);
   adaptive::install(&window, &split, &view);
   window
 }
@@ -55,6 +56,7 @@ fn header_bar(split: &adw::OverlaySplitView) -> adw::HeaderBar {
     .primary(true)
     .menu_model(&menu::primary_menu())
     .build();
+  menu::keep_hints_current(&button);
   let header = adw::HeaderBar::new();
   header.add_css_class("osd");
   header.pack_end(&button);

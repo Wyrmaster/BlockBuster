@@ -47,7 +47,8 @@ impl Track {
     }
   }
 
-  fn name(&self) -> String {
+  /// Language and title without the technical details: "German - Kommentar", "Track 3".
+  pub fn name(&self) -> String {
     let language = self.language.as_deref().map(language_name);
     let title = self.title.as_deref().filter(|title| !title.is_empty());
     match (language, title) {
@@ -89,6 +90,13 @@ pub fn selected_id(tracks: &[Track], kind: TrackKind) -> Option<i64> {
     .map(|track| track.id)
 }
 
+/// Marks `want` (`None` for none) as the selected track of `kind`, for a choice mpv has not reported yet.
+pub fn select_in(tracks: &mut [Track], kind: TrackKind, want: Option<i64>) {
+  for track in tracks.iter_mut().filter(|track| track.kind == kind) {
+    track.selected = Some(track.id) == want;
+  }
+}
+
 /// The text of the menu's radio state and of mpv's `sid`: the track id, or "no" for none.
 pub fn state_text(id: Option<i64>) -> String {
   id.map_or_else(|| "no".to_string(), |id| id.to_string())
@@ -105,6 +113,80 @@ pub fn audio_message(label: &str) -> String {
 
 pub fn subtitle_message(label: &str) -> String {
   format!("Subtitles: {label}")
+}
+
+/// What a subtitle key does, decided from the track list alone.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SubtitleChoice {
+  /// The file has no subtitle track.
+  NoTracks,
+  Off,
+  On(i64),
+}
+
+/// The V key: off when a track shows, otherwise on again with `remembered` (the track that was showing before) or, when
+/// that is gone, the first track.
+pub fn toggle_subtitle(tracks: &[Track], remembered: Option<i64>) -> SubtitleChoice {
+  let subtitles = of_kind(tracks, TrackKind::Subtitle);
+  let Some(first) = subtitles.first() else {
+    return SubtitleChoice::NoTracks;
+  };
+  if selected_id(tracks, TrackKind::Subtitle).is_some() {
+    return SubtitleChoice::Off;
+  }
+  let known = remembered.filter(|id| subtitles.iter().any(|track| track.id == *id));
+  SubtitleChoice::On(known.unwrap_or(first.id))
+}
+
+/// The Shift+S key: the next track, after the last one off, after off the first again.
+pub fn next_subtitle(tracks: &[Track]) -> SubtitleChoice {
+  let subtitles = of_kind(tracks, TrackKind::Subtitle);
+  let Some(first) = subtitles.first() else {
+    return SubtitleChoice::NoTracks;
+  };
+  let current = selected_id(tracks, TrackKind::Subtitle);
+  let index = current.and_then(|id| subtitles.iter().position(|track| track.id == id));
+  match index {
+    None => SubtitleChoice::On(first.id),
+    Some(index) => subtitles
+      .get(index + 1)
+      .map_or(SubtitleChoice::Off, |next| SubtitleChoice::On(next.id)),
+  }
+}
+
+/// The audio track the Shift+A key switches to; `position` counts from 1.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AudioPick {
+  pub id: i64,
+  pub position: usize,
+  pub total: usize,
+}
+
+/// `None` when the file has no audio track; with one track the pick is that track (and `total` is 1).
+pub fn next_audio(tracks: &[Track]) -> Option<AudioPick> {
+  let audio = of_kind(tracks, TrackKind::Audio);
+  let current = selected_id(tracks, TrackKind::Audio);
+  let after = current
+    .and_then(|id| audio.iter().position(|track| track.id == id))
+    .map_or(0, |index| (index + 1) % audio.len());
+  audio.get(after).map(|track| AudioPick {
+    id: track.id,
+    position: after + 1,
+    total: audio.len(),
+  })
+}
+
+pub const NO_SUBTITLES: &str = "No subtitles";
+pub const SUBTITLES_OFF: &str = "Subtitles off";
+pub const NO_AUDIO: &str = "No audio tracks";
+
+/// "Audio 2/3: German - Surround"; with a single track "Only one audio track: English".
+pub fn audio_pick_message(pick: AudioPick, name: &str) -> String {
+  if pick.total == 1 {
+    format!("Only one audio track: {name}")
+  } else {
+    format!("Audio {}/{}: {name}", pick.position, pick.total)
+  }
 }
 
 /// The name of an ISO 639 language code (both the 2-letter and the 3-letter forms), the code in capitals when it is
@@ -185,6 +267,124 @@ mod tests {
       external: false,
       selected: false,
     }
+  }
+
+  fn numbered(ids: &[i64], kind: TrackKind, selected: Option<i64>) -> Vec<Track> {
+    ids
+      .iter()
+      .map(|id| Track {
+        selected: Some(*id) == selected,
+        ..track(*id, kind)
+      })
+      .collect()
+  }
+
+  #[test]
+  fn select_in_moves_the_selection_of_one_kind_only() {
+    let mut tracks = numbered(&[1, 2], TrackKind::Subtitle, Some(1));
+    tracks.extend(numbered(&[1], TrackKind::Audio, Some(1)));
+    select_in(&mut tracks, TrackKind::Subtitle, Some(2));
+    assert_eq!(selected_id(&tracks, TrackKind::Subtitle), Some(2));
+    assert_eq!(selected_id(&tracks, TrackKind::Audio), Some(1));
+    select_in(&mut tracks, TrackKind::Subtitle, None);
+    assert_eq!(selected_id(&tracks, TrackKind::Subtitle), None);
+  }
+
+  #[test]
+  fn toggling_without_subtitle_tracks_says_so() {
+    let audio_only = numbered(&[1], TrackKind::Audio, Some(1));
+    assert_eq!(toggle_subtitle(&[], None), SubtitleChoice::NoTracks);
+    assert_eq!(
+      toggle_subtitle(&audio_only, Some(4)),
+      SubtitleChoice::NoTracks
+    );
+    assert_eq!(next_subtitle(&audio_only), SubtitleChoice::NoTracks);
+  }
+
+  #[test]
+  fn toggling_turns_off_and_back_on_with_the_chosen_track() {
+    let showing = numbered(&[1, 2, 3], TrackKind::Subtitle, Some(2));
+    assert_eq!(toggle_subtitle(&showing, None), SubtitleChoice::Off);
+    let hidden = numbered(&[1, 2, 3], TrackKind::Subtitle, None);
+    assert_eq!(toggle_subtitle(&hidden, Some(2)), SubtitleChoice::On(2));
+    assert_eq!(toggle_subtitle(&hidden, None), SubtitleChoice::On(1));
+    // A remembered track of another file is not offered.
+    assert_eq!(toggle_subtitle(&hidden, Some(9)), SubtitleChoice::On(1));
+  }
+
+  #[test]
+  fn one_subtitle_track_cycles_between_on_and_off() {
+    let hidden = numbered(&[5], TrackKind::Subtitle, None);
+    let showing = numbered(&[5], TrackKind::Subtitle, Some(5));
+    assert_eq!(next_subtitle(&hidden), SubtitleChoice::On(5));
+    assert_eq!(next_subtitle(&showing), SubtitleChoice::Off);
+  }
+
+  #[test]
+  fn subtitles_cycle_through_the_tracks_then_off_then_the_first() {
+    let at = |selected| numbered(&[1, 2, 3], TrackKind::Subtitle, selected);
+    assert_eq!(next_subtitle(&at(None)), SubtitleChoice::On(1));
+    assert_eq!(next_subtitle(&at(Some(1))), SubtitleChoice::On(2));
+    assert_eq!(next_subtitle(&at(Some(2))), SubtitleChoice::On(3));
+    assert_eq!(next_subtitle(&at(Some(3))), SubtitleChoice::Off);
+  }
+
+  #[test]
+  fn external_subtitles_take_part_in_the_cycle() {
+    let mut tracks = numbered(&[1, 2], TrackKind::Subtitle, Some(1));
+    tracks[1].external = true;
+    assert_eq!(next_subtitle(&tracks), SubtitleChoice::On(2));
+  }
+
+  #[test]
+  fn audio_cycles_and_wraps_around() {
+    let at = |selected| numbered(&[1, 2, 3], TrackKind::Audio, selected);
+    let pick = |id, position| {
+      Some(AudioPick {
+        id,
+        position,
+        total: 3,
+      })
+    };
+    assert_eq!(next_audio(&at(Some(1))), pick(2, 2));
+    assert_eq!(next_audio(&at(Some(3))), pick(1, 1));
+    assert_eq!(next_audio(&at(None)), pick(1, 1));
+  }
+
+  #[test]
+  fn audio_with_no_or_one_track() {
+    assert_eq!(next_audio(&[]), None);
+    let one = numbered(&[4], TrackKind::Audio, Some(4));
+    let pick = next_audio(&one).expect("the only track");
+    assert_eq!((pick.id, pick.total), (4, 1));
+    assert_eq!(
+      audio_pick_message(pick, "English"),
+      "Only one audio track: English"
+    );
+  }
+
+  #[test]
+  fn audio_message_counts_and_names_the_track() {
+    let pick = AudioPick {
+      id: 2,
+      position: 2,
+      total: 3,
+    };
+    assert_eq!(
+      audio_pick_message(pick, "German - Surround"),
+      "Audio 2/3: German - Surround"
+    );
+  }
+
+  #[test]
+  fn the_name_has_language_and_title_but_no_details() {
+    let audio = Track {
+      language: Some("ger".to_string()),
+      title: Some("Surround".to_string()),
+      codec: Some("ac3".to_string()),
+      ..track(2, TrackKind::Audio)
+    };
+    assert_eq!(audio.name(), "German - Surround");
   }
 
   #[test]

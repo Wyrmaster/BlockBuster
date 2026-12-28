@@ -4,7 +4,10 @@
 use gtk::prelude::*;
 use gtk::{gdk, gio};
 
+use crate::keymap::{Action, AppAction, SpeedChange};
 use crate::player::video_adjust::AspectMode;
+
+use super::menu::item_for as item;
 
 pub fn model() -> gio::Menu {
   let menu = gio::Menu::new();
@@ -17,19 +20,44 @@ pub fn model() -> gio::Menu {
 
 fn open_section() -> gio::Menu {
   let section = gio::Menu::new();
-  section.append(Some("Open Files…"), Some("win.open-files"));
-  section.append(Some("Open Folder…"), Some("win.open-folder"));
+  let app = |label, name, action| item(label, name, Action::App(action));
+  section.append_item(&app("Open Files…", "win.open-files", AppAction::OpenFiles));
+  section.append_item(&app(
+    "Open Folder…",
+    "win.open-folder",
+    AppAction::OpenFolder,
+  ));
   section
 }
 
 fn playback_section() -> gio::Menu {
   let tracks = gio::Menu::new();
-  tracks.append(Some("Next Audio Track"), Some("win.next-audio"));
-  tracks.append(Some("Next Subtitle Track"), Some("win.next-subtitle"));
+  tracks.append_item(&item(
+    "Next Audio Track",
+    "win.next-audio",
+    Action::CycleAudio,
+  ));
+  tracks.append_item(&item(
+    "Next Subtitle Track",
+    "win.next-subtitle",
+    Action::CycleSubtitle,
+  ));
   let speed = gio::Menu::new();
-  speed.append(Some("Faster"), Some("win.speed-faster"));
-  speed.append(Some("Slower"), Some("win.speed-slower"));
-  speed.append(Some("Normal"), Some("win.speed-reset"));
+  speed.append_item(&item(
+    "Faster",
+    "win.speed-faster",
+    Action::Speed(SpeedChange::Faster),
+  ));
+  speed.append_item(&item(
+    "Slower",
+    "win.speed-slower",
+    Action::Speed(SpeedChange::Slower),
+  ));
+  speed.append_item(&item(
+    "Normal",
+    "win.speed-reset",
+    Action::Speed(SpeedChange::Reset),
+  ));
   let section = gio::Menu::new();
   section.append_submenu(Some("Tracks"), &tracks);
   section.append_submenu(Some("Speed"), &speed);
@@ -72,6 +100,8 @@ pub fn install(video: &gtk::Widget) {
     .button(gdk::BUTTON_SECONDARY)
     .build();
   click.connect_pressed(move |_, _, x, y| {
+    // Built again each time, so the keys shown are the current ones.
+    popover.set_menu_model(Some(&model()));
     popover.set_pointing_to(Some(&gdk::Rectangle::new(x as i32, y as i32, 1, 1)));
     popover.popup();
   });

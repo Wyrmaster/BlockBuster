@@ -8,7 +8,7 @@ use super::audio_settings;
 use super::engine::Engine;
 use super::error::Result;
 use super::subtitle_settings::SubtitleSettings;
-use super::tracks::{Track, TrackKind};
+use super::tracks::{self, AudioPick, SubtitleChoice, Track, TrackKind};
 
 /// The default subtitle size; `Engine::set_subtitle_settings` changes it later.
 pub fn configure(mpv: &Mpv) -> Result<()> {
@@ -31,19 +31,100 @@ impl Engine {
       .collect()
   }
 
+  /// Like `tracks`, with the choice that was queued but is not in mpv's list yet (see `pending_audio`).
+  fn tracks_now(&self) -> Vec<Track> {
+    let mut all = self.tracks();
+    for (kind, pending) in [
+      (TrackKind::Audio, &self.pending_audio),
+      (TrackKind::Subtitle, &self.pending_subtitle),
+    ] {
+      match pending.get() {
+        Some(want) if tracks::selected_id(&all, kind) == want => pending.set(None),
+        Some(want) => tracks::select_in(&mut all, kind, want),
+        None => {}
+      }
+    }
+    all
+  }
+
   pub fn select_audio(&self, id: i64) -> Result<()> {
-    self.queue("set", &["aid", &id.to_string()])
+    self.queue("set", &["aid", &id.to_string()])?;
+    self.pending_audio.set(Some(Some(id)));
+    Ok(())
   }
 
   /// Switches the audio off.
   pub fn deselect_audio(&self) -> Result<()> {
-    self.queue("set", &["aid", "no"])
+    self.queue("set", &["aid", "no"])?;
+    self.pending_audio.set(Some(None));
+    Ok(())
   }
 
   /// `None` turns the subtitles off.
   pub fn select_subtitle(&self, id: Option<i64>) -> Result<()> {
+    if id.is_none() {
+      self.remember_subtitle(&self.tracks_now());
+    }
     let value = id.map_or_else(|| "no".to_string(), |id| id.to_string());
-    self.queue("set", &["sid", &value])
+    self.queue("set", &["sid", &value])?;
+    self.pending_subtitle.set(Some(id));
+    Ok(())
+  }
+
+  /// Keeps the showing subtitle track, so that turning the subtitles on again brings it back.
+  fn remember_subtitle(&self, tracks: &[Track]) {
+    if let Some(id) = tracks::selected_id(tracks, TrackKind::Subtitle) {
+      self.last_subtitle.set(Some(id));
+    }
+  }
+
+  /// The V key: subtitles off, or on again with the track that was chosen. The message is "No subtitles" when the
+  /// file has none.
+  pub fn toggle_subtitles(&self) -> Option<String> {
+    let all = self.tracks_now();
+    let choice = tracks::toggle_subtitle(&all, self.last_subtitle.get());
+    self.apply_subtitle_choice(&all, choice)
+  }
+
+  /// The Shift+S key: the next subtitle track, after the last one off, then the first again.
+  pub fn cycle_subtitle(&self) -> Option<String> {
+    let all = self.tracks_now();
+    let choice = tracks::next_subtitle(&all);
+    self.apply_subtitle_choice(&all, choice)
+  }
+
+  fn apply_subtitle_choice(&self, all: &[Track], choice: SubtitleChoice) -> Option<String> {
+    match choice {
+      SubtitleChoice::NoTracks => Some(tracks::NO_SUBTITLES.to_string()),
+      SubtitleChoice::Off => {
+        self.select_subtitle(None).ok()?;
+        Some(tracks::SUBTITLES_OFF.to_string())
+      }
+      SubtitleChoice::On(id) => {
+        self.select_subtitle(Some(id)).ok()?;
+        self.last_subtitle.set(Some(id));
+        Some(tracks::subtitle_message(&name_of(
+          all,
+          TrackKind::Subtitle,
+          id,
+        )))
+      }
+    }
+  }
+
+  /// The Shift+A key: the next audio track, wrapping around.
+  pub fn cycle_audio(&self) -> Option<String> {
+    let all = self.tracks_now();
+    let Some(pick) = tracks::next_audio(&all) else {
+      return Some(tracks::NO_AUDIO.to_string());
+    };
+    let name = name_of(&all, TrackKind::Audio, pick.id);
+    self.select_audio_pick(pick, &name)
+  }
+
+  fn select_audio_pick(&self, pick: AudioPick, name: &str) -> Option<String> {
+    self.select_audio(pick.id).ok()?;
+    Some(tracks::audio_pick_message(pick, name))
   }
 
   /// Loads a subtitle file and shows it.
@@ -59,6 +140,13 @@ impl Engine {
   pub fn set_subtitle_settings(&self, settings: SubtitleSettings) -> Result<()> {
     self.queue("set", &["sub-scale", &settings.scale().to_string()])
   }
+}
+
+fn name_of(all: &[Track], kind: TrackKind, id: i64) -> String {
+  all
+    .iter()
+    .find(|track| track.kind == kind && track.id == id)
+    .map_or_else(|| format!("Track {id}"), Track::name)
 }
 
 fn read_track(mpv: &Mpv, index: i64) -> Option<Track> {
@@ -284,5 +372,176 @@ mod tests {
       super::super::tracks::selected_id(&tracks, TrackKind::Subtitle),
       Some(2)
     );
+  }
+
+  fn engine_with(path: &Path) -> Engine {
+    let engine =
+      Engine::with_hwdec(super::super::hwdec::HwDecoding::Software).expect("engine starts");
+    engine.load(path.to_str().expect("utf-8")).expect("load");
+    eventually("the tracks", || !engine.tracks().is_empty());
+    engine
+  }
+
+  fn eventually(what: &str, read: impl Fn() -> bool) {
+    let deadline = Instant::now() + test_support::WAIT;
+    while Instant::now() < deadline {
+      if read() {
+        return;
+      }
+      std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    panic!("timed out waiting for {what}");
+  }
+
+  fn selected(engine: &Engine, kind: TrackKind) -> Option<i64> {
+    tracks::selected_id(&engine.tracks(), kind)
+  }
+
+  #[test]
+  fn the_audio_key_cycles_with_wrap_around_and_names_the_track() {
+    let Some((full, _)) = fixture() else {
+      return;
+    };
+    let engine = engine_with(&full);
+    eventually("audio 1", || selected(&engine, TrackKind::Audio) == Some(1));
+    assert_eq!(engine.cycle_audio().as_deref(), Some("Audio 2/2: German"));
+    eventually("audio 2", || selected(&engine, TrackKind::Audio) == Some(2));
+    assert_eq!(engine.cycle_audio().as_deref(), Some("Audio 1/2: English"));
+    eventually("audio 1 again", || {
+      selected(&engine, TrackKind::Audio) == Some(1)
+    });
+  }
+
+  #[test]
+  fn the_toggle_key_keeps_the_chosen_subtitle_track() {
+    let Some((full, _)) = fixture() else {
+      return;
+    };
+    let engine = engine_with(&full);
+    engine.select_subtitle(Some(2)).expect("sid");
+    eventually("sid 2", || {
+      selected(&engine, TrackKind::Subtitle) == Some(2)
+    });
+    assert_eq!(engine.toggle_subtitles().as_deref(), Some("Subtitles off"));
+    eventually("subtitles off", || {
+      selected(&engine, TrackKind::Subtitle).is_none()
+    });
+    assert_eq!(
+      engine.toggle_subtitles().as_deref(),
+      Some("Subtitles: German")
+    );
+    eventually("sid 2 back", || {
+      selected(&engine, TrackKind::Subtitle) == Some(2)
+    });
+  }
+
+  #[test]
+  fn the_subtitle_key_cycles_through_the_tracks_then_off() {
+    let Some((full, _)) = fixture() else {
+      return;
+    };
+    let engine = engine_with(&full);
+    engine.select_subtitle(None).expect("sid");
+    eventually("subtitles off", || {
+      selected(&engine, TrackKind::Subtitle).is_none()
+    });
+    let expected = [
+      ("Subtitles: English", Some(1)),
+      ("Subtitles: German", Some(2)),
+      ("Subtitles off", None),
+      ("Subtitles: English", Some(1)),
+    ];
+    for (message, id) in expected {
+      assert_eq!(engine.cycle_subtitle().as_deref(), Some(message));
+      eventually(message, || selected(&engine, TrackKind::Subtitle) == id);
+    }
+  }
+
+  #[test]
+  fn an_external_subtitle_is_cycled_and_a_file_without_tracks_says_so() {
+    let Some((full, plain)) = fixture() else {
+      return;
+    };
+    // The engine has no render context here, so only a file with sound loads; the video-only copy gets no tracks.
+    let engine = engine_with(&full);
+    let extra = plain.with_file_name("deu.srt");
+    engine
+      .add_subtitle(extra.to_str().expect("utf-8"))
+      .expect("sub-add");
+    eventually("the added file", || {
+      selected(&engine, TrackKind::Subtitle) == Some(3)
+    });
+    assert_eq!(engine.cycle_subtitle().as_deref(), Some("Subtitles off"));
+    eventually("off", || selected(&engine, TrackKind::Subtitle).is_none());
+    assert_eq!(
+      engine.cycle_subtitle().as_deref(),
+      Some("Subtitles: English")
+    );
+    eventually("first", || {
+      selected(&engine, TrackKind::Subtitle) == Some(1)
+    });
+    assert_eq!(engine.toggle_subtitles().as_deref(), Some("Subtitles off"));
+    eventually("hidden", || {
+      selected(&engine, TrackKind::Subtitle).is_none()
+    });
+    assert_eq!(
+      engine.toggle_subtitles().as_deref(),
+      Some("Subtitles: English")
+    );
+    let nothing = Engine::with_hwdec(super::super::hwdec::HwDecoding::Software).expect("engine");
+    assert_eq!(nothing.toggle_subtitles().as_deref(), Some("No subtitles"));
+    assert_eq!(nothing.cycle_subtitle().as_deref(), Some("No subtitles"));
+    assert_eq!(nothing.cycle_audio().as_deref(), Some("No audio tracks"));
+  }
+
+  #[test]
+  fn quick_presses_build_on_each_other_without_waiting_for_mpv() {
+    let Some((full, _)) = fixture() else {
+      return;
+    };
+    let engine = engine_with(&full);
+    engine.select_subtitle(Some(1)).expect("sid");
+    eventually("sid 1", || {
+      selected(&engine, TrackKind::Subtitle) == Some(1)
+    });
+    assert_eq!(engine.toggle_subtitles().as_deref(), Some("Subtitles off"));
+    assert_eq!(
+      engine.toggle_subtitles().as_deref(),
+      Some("Subtitles: English")
+    );
+    assert_eq!(
+      engine.cycle_subtitle().as_deref(),
+      Some("Subtitles: German")
+    );
+    assert_eq!(engine.cycle_audio().as_deref(), Some("Audio 2/2: German"));
+    assert_eq!(engine.cycle_audio().as_deref(), Some("Audio 1/2: English"));
+    eventually("the last choices", || {
+      selected(&engine, TrackKind::Subtitle) == Some(2)
+        && selected(&engine, TrackKind::Audio) == Some(1)
+    });
+  }
+
+  #[test]
+  fn a_new_file_forgets_the_remembered_subtitle() {
+    let Some((full, _)) = fixture() else {
+      return;
+    };
+    let context = gtk::glib::MainContext::new();
+    let _guard = context.acquire().expect("main context");
+    context
+      .with_thread_default(|| {
+        let engine = engine_with(&full);
+        engine.last_subtitle.set(Some(2));
+        engine.pending_subtitle.set(Some(Some(2)));
+        engine.load(full.to_str().expect("utf-8")).expect("load");
+        let deadline = Instant::now() + test_support::WAIT;
+        while engine.last_subtitle.get().is_some() && Instant::now() < deadline {
+          context.iteration(false);
+          std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        assert_eq!(engine.last_subtitle.get(), None);
+        assert_eq!(engine.pending_subtitle.get(), None);
+      })
+      .expect("thread default");
   }
 }

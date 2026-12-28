@@ -174,15 +174,16 @@ fn add_speed_and_tracks(window: &adw::ApplicationWindow, engine: &Rc<Engine>, os
     });
     window.add_action(&action);
   }
-  for (name, property, label) in [
-    ("next-audio", "audio", "Audio track"),
-    ("next-subtitle", "sub", "Subtitles"),
+  for (name, key) in [
+    ("next-audio", Action::CycleAudio),
+    ("next-subtitle", Action::CycleSubtitle),
   ] {
     let action = gio::SimpleAction::new(name, None);
     let (engine, osd) = (engine.clone(), osd.clone());
     action.connect_activate(move |_, _| {
-      let _ = engine.handle().command("cycle", &[property]);
-      osd.show(&format!("{label}: next"));
+      if let Some(outcome) = engine.perform(key, &crate::keymap::seek_steps()) {
+        osd.show(&outcome.message());
+      }
     });
     window.add_action(&action);
   }

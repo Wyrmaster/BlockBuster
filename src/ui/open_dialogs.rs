@@ -7,7 +7,7 @@ use gtk::{gio, glib};
 
 use super::session;
 
-/// Adds `win.open-files` and `win.open-folder` with their shortcuts.
+/// Adds `win.open-files` and `win.open-folder`; their keys come from the key map (`keys::apply_shortcuts`).
 pub fn install(window: &adw::ApplicationWindow) {
   let files = gio::SimpleAction::new("open-files", None);
   let parent = window.clone();
@@ -17,10 +17,6 @@ pub fn install(window: &adw::ApplicationWindow) {
   let parent = window.clone();
   folder.connect_activate(move |_, _| choose_folder(&parent));
   window.add_action(&folder);
-  if let Some(app) = window.application() {
-    app.set_accels_for_action("win.open-files", &["<Control>o"]);
-    app.set_accels_for_action("win.open-folder", &["<Control><Shift>o"]);
-  }
 }
 
 fn choose_files(window: &adw::ApplicationWindow) {

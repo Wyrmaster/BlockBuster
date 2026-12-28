@@ -114,6 +114,27 @@ pub fn wants_siblings(path_count: usize, item_count: usize, is_folder: bool) -> 
   path_count == 1 && item_count == 1 && !is_folder
 }
 
+/// What Stop does, from whether a load is in flight and whether mpv holds a file.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StopPlan {
+  /// Nothing to stop.
+  Ignore,
+  /// A file is loaded and settled: pause and seek to 0 now.
+  RewindNow,
+  /// A load is in flight: rewind and pause when it reports loaded; `pause_now` when a previous file is still there.
+  WaitForLoad { pause_now: bool },
+}
+
+pub fn stop_plan(loading: bool, has_file: bool) -> StopPlan {
+  match (loading, has_file) {
+    (true, has_file) => StopPlan::WaitForLoad {
+      pause_now: has_file,
+    },
+    (false, true) => StopPlan::RewindNow,
+    (false, false) => StopPlan::Ignore,
+  }
+}
+
 /// The item a shuffled list starts with, drawn from `seed` (any value; it is mixed first).
 pub fn random_start(len: usize, seed: u64) -> usize {
   if len == 0 {
@@ -129,6 +150,13 @@ pub fn random_start(len: usize, seed: u64) -> usize {
 #[cfg(test)]
 mod tests {
   use super::*;
+
+  #[test]
+  fn removing_the_last_playing_item_is_a_stop_and_other_removals_are_not() {
+    assert_eq!(after_remove(true, 0), RemoveEffect::Stop);
+    assert_eq!(after_remove(true, 2), RemoveEffect::PlayCurrent);
+    assert_eq!(after_remove(false, 0), RemoveEffect::Nothing);
+  }
 
   fn gate(target: Option<f64>, position: f64, secs: u64) -> SaveGate {
     SaveGate {
@@ -230,6 +258,20 @@ mod tests {
     assert!(!wants_siblings(2, 2, false));
     assert!(!wants_siblings(1, 5, true));
     assert!(!wants_siblings(1, 0, false));
+  }
+
+  #[test]
+  fn stop_rewinds_now_waits_for_a_load_or_is_ignored() {
+    assert_eq!(stop_plan(false, true), StopPlan::RewindNow);
+    assert_eq!(stop_plan(false, false), StopPlan::Ignore);
+    assert_eq!(
+      stop_plan(true, true),
+      StopPlan::WaitForLoad { pause_now: true }
+    );
+    assert_eq!(
+      stop_plan(true, false),
+      StopPlan::WaitForLoad { pause_now: false }
+    );
   }
 
   #[test]

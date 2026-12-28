@@ -1,4 +1,4 @@
-//! The control bar: play/pause, elapsed time, seek bar, total time and volume in one floating pill.
+//! The control bar: the transport buttons, elapsed time, seek bar, total time and volume in one floating pill.
 
 use std::rc::{Rc, Weak};
 
@@ -12,16 +12,14 @@ use super::preview::Preview;
 use super::seek_math;
 use super::seekbar::SeekBar;
 use super::tracks_menu::TracksMenu;
+use super::transport::Transport;
 use crate::player::engine::Engine;
 use crate::player::engine_props::VOLUME_MAX;
 use crate::player::timefmt::format_time;
 
-const ICON_PLAY: &str = "media-playback-start-symbolic";
-const ICON_PAUSE: &str = "media-playback-pause-symbolic";
-
 pub struct Controls {
   root: gtk::Box,
-  play: gtk::Button,
+  transport: Transport,
   elapsed: gtk::Label,
   total: gtk::Label,
   seek: SeekBar,
@@ -35,7 +33,7 @@ impl Controls {
     let root = gtk::Box::new(gtk::Orientation::Horizontal, 8);
     root.add_css_class("osd");
     root.add_css_class("controls-bar");
-    let play = play_button(Rc::downgrade(engine));
+    let transport = Transport::new(engine);
     let elapsed = time_label();
     let total = time_label();
     let seek = SeekBar::new(engine, preview);
@@ -46,7 +44,7 @@ impl Controls {
     mark(&volume, adaptive::HIDE_NARROW);
     let speaker = gtk::Image::from_icon_name("audio-volume-high-symbolic");
     mark(&speaker, adaptive::HIDE_NARROW);
-    root.append(&play);
+    root.append(transport.widget());
     root.append(&elapsed);
     root.append(seek.widget());
     root.append(&total);
@@ -55,7 +53,7 @@ impl Controls {
     root.append(&volume);
     Self {
       root,
-      play,
+      transport,
       elapsed,
       total,
       seek,
@@ -80,11 +78,7 @@ impl Controls {
     self.elapsed.set_text(&format_time(position));
     self.total.set_text(&format_time(duration.unwrap_or(0.0)));
     self.seek.update(position, duration);
-    self.play.set_icon_name(if engine.is_paused() {
-      ICON_PLAY
-    } else {
-      ICON_PAUSE
-    });
+    self.transport.refresh(engine);
     if !self.volume_guard.active() {
       self.volume.set_value(engine.volume_percent());
     }
@@ -94,23 +88,6 @@ impl Controls {
 /// Marks a widget that the adaptive layout hides when the window is narrow.
 fn mark(widget: &impl IsA<gtk::Widget>, class: &str) {
   widget.add_css_class(class);
-}
-
-fn play_button(engine: Weak<Engine>) -> gtk::Button {
-  let button = gtk::Button::from_icon_name(ICON_PAUSE);
-  button.add_css_class("flat");
-  button.add_css_class("circular");
-  button.set_focus_on_click(false);
-  button.connect_clicked(move |button| {
-    let Some(engine) = engine.upgrade() else {
-      return;
-    };
-    match engine.toggle_pause() {
-      Ok(paused) => button.set_icon_name(if paused { ICON_PLAY } else { ICON_PAUSE }),
-      Err(error) => glib::g_warning!("blockbuster", "cannot change pause: {error}"),
-    }
-  });
-  button
 }
 
 fn time_label() -> gtk::Label {

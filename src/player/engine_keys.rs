@@ -28,15 +28,19 @@ impl Engine {
       Action::Volume(direction) => self.key_volume(direction),
       Action::Speed(change) => self.key_speed(levels::changed_speed(self.speed.get(), change)),
       Action::Frame(direction) => self.key_frame(direction),
+      other => self.perform_other(other),
+    }
+  }
+
+  /// Delays and track keys; the rest belongs to the window and the playlist.
+  fn perform_other(&self, action: Action) -> Option<Outcome> {
+    match action {
       Action::SubtitleDelay(change) => self.key_sub_delay(change),
       Action::AudioDelay(change) => self.key_audio_delay(change),
-      Action::ToggleFullscreen
-      | Action::LeaveFullscreen
-      | Action::PlaylistNext
-      | Action::PlaylistPrevious
-      | Action::ToggleSubtitles
-      | Action::CycleSubtitle
-      | Action::CycleAudio => None,
+      Action::ToggleSubtitles => self.toggle_subtitles().map(Outcome::Text),
+      Action::CycleSubtitle => self.cycle_subtitle().map(Outcome::Text),
+      Action::CycleAudio => self.cycle_audio().map(Outcome::Text),
+      _ => None,
     }
   }
 
@@ -241,6 +245,12 @@ mod tests {
       Some(Outcome::Seek(-5.0))
     );
     assert_eq!(engine.perform(Action::ToggleFullscreen, &steps), None);
+    assert_eq!(engine.perform(Action::Stop, &steps), None);
+    let button = SeekSteps::new(1.0, 1.0, 1.0);
+    assert_eq!(
+      engine.perform(Action::Seek(Direction::Forward, SeekStep::Button), &button),
+      Some(Outcome::Seek(10.0))
+    );
   }
 
   /// mpv keeps the delays as 32-bit floats, so 0.3 reads back as 0.30000001192.

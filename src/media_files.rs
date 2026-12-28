@@ -46,7 +46,7 @@ fn folder_files(folder: &Path) -> Vec<PathBuf> {
   let mut files: Vec<PathBuf> = entries
     .filter_map(Result::ok)
     .map(|entry| entry.path())
-    .filter(|path| path.is_file() && is_media(path))
+    .filter(|path| !is_hidden(path) && path.is_file() && is_media(path))
     .collect();
   files.sort_by(|a, b| natural_cmp(&name_of(a), &name_of(b)));
   files
@@ -88,10 +88,14 @@ fn listed_siblings(folder: &Path, skip: &OsStr) -> Option<Vec<(String, PathBuf)>
 
 /// A sibling the list shows: a visible media file (symlinks count as what they point to).
 fn is_listed(path: &Path) -> bool {
-  let hidden = path
+  !is_hidden(path) && is_media(path) && path.is_file()
+}
+
+/// A name that starts with a dot. Folder expansion and the sibling list never queue such files.
+fn is_hidden(path: &Path) -> bool {
+  path
     .file_name()
-    .is_some_and(|name| name.as_encoded_bytes().starts_with(b"."));
-  !hidden && is_media(path) && path.is_file()
+    .is_some_and(|name| name.as_encoded_bytes().starts_with(b"."))
 }
 
 fn name_of(path: &Path) -> String {
@@ -186,6 +190,18 @@ mod tests {
       names(&expand(std::slice::from_ref(&dir))),
       ["b2.mp4", "b10.mkv"]
     );
+    let _ = std::fs::remove_dir_all(&dir);
+  }
+
+  #[test]
+  fn a_folder_skips_hidden_files_but_a_hidden_file_given_by_name_opens() {
+    let dir = scratch("folder-hidden");
+    for name in [".hidden.mp4", "a.mkv"] {
+      std::fs::write(dir.join(name), b"").unwrap();
+    }
+    assert_eq!(names(&expand(std::slice::from_ref(&dir))), ["a.mkv"]);
+    let hidden = dir.join(".hidden.mp4");
+    assert_eq!(names(&expand(&[hidden])), [".hidden.mp4"]);
     let _ = std::fs::remove_dir_all(&dir);
   }
 

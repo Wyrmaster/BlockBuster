@@ -15,14 +15,13 @@ use super::osd::Osd;
 use super::playlist_panel::{PanelState, PlaylistPanel, Request};
 use super::session_rules::{
   self, after_remove, decode_track, encode_track, gave_up, key_text, may_record, tracks_settled,
-  RemoveEffect, SaveGate, TrackChoice,
+  RemoveEffect, SaveGate, StopPlan, TrackChoice,
 };
 use crate::media_files;
 use crate::player::engine::Engine;
 use crate::player::engine_events::PlayerEvent;
 use crate::player::tracks::{self, TrackKind};
 use crate::playlist::Playlist;
-use crate::store::config::Config;
 use crate::store::resume::{ResumeStore, SAVE_INTERVAL_SECS};
 use crate::store::resume_cache::{ResumeCache, ResumeSwitch};
 
@@ -52,6 +51,8 @@ pub struct Session {
   panel: Rc<PlaylistPanel>,
   loaded: RefCell<Option<Loaded>>,
   seek_save_pending: Cell<bool>,
+  /// Stop came while a file was still loading: when mpv reports it loaded it is rewound and paused instead of resumed.
+  stop_on_load: Cell<bool>,
   /// The file `start` asked mpv for, until mpv reports it loaded or failed: the path as the file system has it.
   attempting: RefCell<Option<PathBuf>>,
   /// Loads that failed in a row.
@@ -77,6 +78,7 @@ pub fn install(engine: &Rc<Engine>, split: &adw::OverlaySplitView) -> Rc<Session
       panel,
       loaded: RefCell::new(None),
       seek_save_pending: Cell::new(false),
+      stop_on_load: Cell::new(false),
       attempting: RefCell::new(None),
       failures: Cell::new(0),
       open_count: Cell::new(0),
@@ -101,6 +103,23 @@ pub fn next() {
 
 pub fn previous() {
   with_session(|session| session.request(Request::Previous));
+}
+
+/// The Stop button, key and MPRIS Stop: pauses and rewinds the loaded file to its first position. The file, the
+/// playlist and the current item stay; the old position is not kept for resume. Does nothing without a loaded file.
+pub fn stop() {
+  with_session(|session| session.stop_playback());
+}
+
+/// Whether the previous and the next button have an item to go to, as `(previous, next)`. Both are false while
+/// nothing is current (nothing opened yet), and when there is no session.
+pub fn neighbours() -> (bool, bool) {
+  CURRENT.with_borrow(|current| {
+    current.as_ref().map_or((false, false), |session| {
+      let playlist = session.playlist.borrow();
+      (playlist.has_previous(), playlist.has_next())
+    })
+  })
 }
 
 /// Saves the position and tracks one last time when the window closes.
@@ -132,7 +151,17 @@ fn folder_siblings_wanted(paths: &[PathBuf], items: &[PathBuf]) -> bool {
     paths.len(),
     items.len(),
     paths.first().is_some_and(|path| path.is_dir()),
-  ) && Config::load().load_folder_siblings
+  ) && FOLDER_SIBLINGS.get()
+}
+
+thread_local! {
+  /// The "Load other videos from the same folder" switch, read on every open (FR-16); the preferences keep it current.
+  static FOLDER_SIBLINGS: Cell<bool> = const { Cell::new(true) };
+}
+
+/// For the preferences: the switch takes effect with the next open.
+pub fn set_folder_siblings(on: bool) {
+  FOLDER_SIBLINGS.set(on);
 }
 
 fn with_session(action: impl FnOnce(&Rc<Session>)) {
@@ -253,8 +282,12 @@ impl Session {
 
   /// Replaces the one-item list by the folder's files with the opened file still current; playback is untouched.
   fn fill_siblings(&self, generation: u64, opened: &Path, items: Vec<PathBuf>, index: usize) {
-    let unchanged =
-      self.open_count.get() == generation && self.playlist.borrow().items() == [opened];
+    let unchanged = {
+      let playlist = self.playlist.borrow();
+      self.open_count.get() == generation
+        && playlist.items() == [opened]
+        && playlist.current_index().is_some()
+    };
     if !unchanged {
       glib::g_debug!(LOG_DOMAIN, "folder listing of {} dropped", opened.display());
       return;
@@ -309,14 +342,46 @@ impl Session {
     match after_remove(was_current, remaining) {
       RemoveEffect::Nothing => {}
       RemoveEffect::PlayCurrent => self.play_current(),
-      RemoveEffect::Stop => self.stop(),
+      RemoveEffect::Stop => self.unload(),
     }
     self.refresh_panel();
   }
 
-  fn stop(&self) {
+  /// Stop: pause and seek to the very first position (the same exact seek as the keyboard). The position that was
+  /// reached is not kept: the file reopens from its start.
+  fn stop_playback(&self) {
+    let Some(engine) = self.engine() else {
+      return;
+    };
+    let loading = self.attempting.borrow().is_some();
+    let plan = session_rules::stop_plan(loading, engine.has_file());
+    glib::g_debug!(LOG_DOMAIN, "stop: loading={loading} plan={plan:?}");
+    match plan {
+      StopPlan::Ignore => {}
+      StopPlan::RewindNow => self.rewind(&engine),
+      StopPlan::WaitForLoad { pause_now } => {
+        self.stop_on_load.set(true);
+        if pause_now {
+          pause(&engine);
+        }
+      }
+    }
+  }
+
+  fn rewind(&self, engine: &Engine) {
+    // The track choice is kept; the position is overwritten with 0 right after.
+    self.save_now();
+    self.mark_finished();
+    pause(engine);
+    engine.seek_absolute(0.0);
+  }
+
+  /// Unloads the file (the last playing item was removed).
+  fn unload(&self) {
     self.save_now();
     *self.loaded.borrow_mut() = None;
+    *self.attempting.borrow_mut() = None;
+    self.stop_on_load.set(false);
     if let Some(engine) = self.engine() {
       log_failure(engine.stop());
     }
@@ -357,6 +422,7 @@ impl Session {
   fn start(&self, path: &Path) {
     self.save_now();
     *self.loaded.borrow_mut() = None;
+    self.stop_on_load.set(false);
     let Some(engine) = self.engine() else {
       return;
     };
@@ -477,6 +543,10 @@ impl Session {
 
   /// mpv has loaded `path`: continue where it was left and bring back the audio and subtitle track.
   fn on_loaded(&self, reported: &str) {
+    if self.playlist.borrow().current_index().is_none() {
+      glib::g_debug!(LOG_DOMAIN, "stale loaded event for {reported} ignored");
+      return;
+    }
     self.failures.set(0);
     let asked = self.attempting.borrow_mut().take();
     // mpv reports the name as text; the path asked for keeps it exact when it is the same file.
@@ -491,10 +561,15 @@ impl Session {
       blocked: false,
       resume_target: None,
     };
-    if self.resume_enabled() {
+    let rewind = self.stop_on_load.replace(false);
+    glib::g_debug!(LOG_DOMAIN, "loaded {reported}: rewind={rewind}");
+    if self.resume_enabled() && !rewind {
       loaded.resume_target = self.resume(&key);
     }
     *self.loaded.borrow_mut() = Some(loaded);
+    if let Some(engine) = self.engine().filter(|_| rewind) {
+      self.rewind(&engine);
+    }
   }
 
   /// Seeks to the saved position and restores the tracks; returns where the seek goes to.
@@ -572,6 +647,13 @@ impl Session {
   }
 }
 
+/// Pauses mpv.
+fn pause(engine: &Engine) {
+  if let Err(error) = engine.handle().set_property("pause", true) {
+    glib::g_warning!(LOG_DOMAIN, "cannot pause: {error}");
+  }
+}
+
 /// The stored form of the audio and subtitle track that are selected now.
 fn selected_tracks(engine: &Engine) -> (Option<i64>, Option<i64>) {
   let all = engine.tracks();
@@ -601,6 +683,16 @@ fn log_failure(result: crate::player::error::Result<()>) {
 #[cfg(test)]
 mod tests {
   use super::*;
+
+  #[test]
+  fn a_stored_off_switch_stops_the_folder_queueing() {
+    let paths = [PathBuf::from("/a/b.mkv")];
+    let items = paths.to_vec();
+    set_folder_siblings(false);
+    assert!(!folder_siblings_wanted(&paths, &items));
+    set_folder_siblings(true);
+    assert!(folder_siblings_wanted(&paths, &items));
+  }
 
   #[test]
   fn an_existing_file_is_keyed_by_its_canonical_path() {

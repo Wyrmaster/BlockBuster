@@ -2,7 +2,7 @@
 
 [spec](spec.md) · [spec (readable)](spec-humanreadable.md) · [plan](plan.md) · [plan (readable)](plan-humanreadable.md) · [tasks](tasks.md) · [tasks (readable)](tasks-humanreadable.md)
 
-Status: In progress (FR-12 to FR-16 added, approved)
+Status: In progress (FR-12 to FR-16 approved, FR-17 awaiting approval)
 
 Covers [FR-1](spec.md#fr-1-instant-seeking) to [FR-11](spec.md#fr-11-build-and-release).
 
@@ -146,8 +146,7 @@ and flip use `video-aspect-override`, `video-rotate`, `vf=hflip`/`vflip`.
 ## FR-12 Transport buttons ([T-42](tasks.md#t-42) to [T-45](tasks.md#t-45))
 `ui/controls.rs` gets the row Previous, Back 10 s, Play/Pause, Forward 10 s, Next, Stop. Every button calls the same
 `Action` the key does, so keys and buttons cannot drift apart: new actions `Stop` and `Seek(Direction, SeekStep::Button)`
-(fixed 10 s, not configurable) join the `Action` enum. Stop is handled in `ui/session.rs`: it saves the resume position,
-stops the engine, clears the current item (the playlist stays) and shows the start screen. Previous and Next are enabled
+(fixed 10 s, not configurable) join the `Action` enum. Stop is handled in `ui/session.rs` (button, key and MPRIS share that path): it pauses and does an exact seek to 0; the file, playlist and current item stay and the old position is not kept for resume (changed by the user on 2026-12-28). A Stop during a load is applied when the file is reported loaded. Previous and Next are enabled
 from a new neighbour query on the playlist (`has_previous` / `has_next`, respecting repeat and shuffle); the same query
 makes MPRIS `CanGoNext` / `CanGoPrevious` accurate. At phone width `ui/adaptive.rs` hides Back, Forward and Stop and
 adds them to the existing overflow menu as `GAction`s. Buttons get accessible labels; tooltips come from
@@ -216,12 +215,30 @@ releases.
   on" sits there, so it cannot differ between entry points. The playlist is created with the siblings and the start index.
   Playback starts on the opened file before the listing finishes: the file is loaded first, the listing runs on a worker
   thread (`gio::spawn_blocking`) and the playlist is filled in on the main context when it returns (AC-16.7); a result
-  that arrives after the user opened something else is dropped.
+  that arrives after the user opened something else, or whose playlist item was removed (no current item), is dropped. If the file ends
+  before the listing returns, nothing advances (acceptable). The switch is cached in the session (`set_folder_siblings`),
+  kept current by the preferences, so an open does not read the config file.
 - **Config and preferences:** `Config::load_folder_siblings: bool`, default `true` (`load_folder_siblings` key); a switch row
   in the existing General group, title "Load other videos from the same folder", subtitle "Opening one video queues the other
   videos of its folder."
 - **Flatpak:** a file chosen through the portal outside the allowed folders lists nothing; this is the known limit already
   documented for subtitles and is named in the manual.
+
+## FR-17 Tidy the saved positions ([T-57](tasks.md#t-57) to [T-59](tasks.md#t-59))
+- **Store (`store/resume.rs`):** each entry gets an optional `duration` (seconds); the file keeps `version: 1` (older
+  versions ignore the field, entries without it stay valid). A pure `prune(entries, now, days, percent) -> (kept, removed)`
+  applies the age rule (`saved` older than `days`, 0 = off) and the finished rule (`position / duration >= percent`, only when
+  a duration is known); entries whose file no longer exists are not touched by existence checks (AC-17.6). `ResumeStore::prune`
+  and `load` run it, `record` runs it on save except for the entry being written while below the limit (AC-17.4).
+- **Recording (`ui/session.rs`):** the engine's duration is stored with the position; reaching the end of a file removes its
+  entry (today it records nothing for finished files: keep that and also drop an existing entry).
+- **Config and preferences:** `resume_forget_days` (default 7) and `resume_watched_percent` (default 95, clamped 50 to 100);
+  an `AdwSpinRow` each and an `AdwButton` row "Clean up saved positions now" in the Resume group, which calls
+  `session::clean_resume()` (like `clear_resume()`, respecting the running session) and shows an `AdwToast`-free label or
+  dialog text with the number removed.
+- **One-time cleanup of the user's files:** not a feature, an operation: a Developer runs the same `prune` over
+  `~/.local/share/blockbuster/resume.json` and the Flatpak file once, probing the length of each existing video with
+  `ffprobe` and dropping the entries of our test runs (paths under `~/.cache/bb-*`, `/tmp`), after a backup copy.
 
 ## Tests
 - Unit tests: coalescer, keymap, playlist (repeat/shuffle/next/prev), resume rules, time formatting, thumbnail buckets,

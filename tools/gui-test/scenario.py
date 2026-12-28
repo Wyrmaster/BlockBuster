@@ -9,9 +9,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from harness import Session  # noqa: E402
 
 SHOTS = os.environ['BB_SHOTS']
-PLAY_BUTTON = (450, 830)
-PLAY_CENTER = (451, 830)  # the gap between the two bars of the pause icon, filled in the play triangle
-VOLUME_TRACK = (1380, 1500, 830)
+PLAY_BUTTON = (522, 830)
+PLAY_CENTER = (523, 830)  # the gap between the two bars of the pause icon, filled in the play triangle
+VOLUME_TRACK = (1409, 1474, 830)
 VIDEO_LEFT, VIDEO_WIDTH = 410, 1100  # the default window, centred; the clip fills its width
 
 results = []

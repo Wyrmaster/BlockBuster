@@ -97,12 +97,12 @@ Hover the bar to see a small picture of that moment.
 - [ ] README explains building on Fedora and installing ([AC-11.4](spec.md#ac-11-4))
 
 ### Transport buttons ([FR-12](spec.md#fr-12-transport-buttons))
-- [ ] Control bar: Previous, Back 10 s, Play/Pause, Forward 10 s, Next, Stop, with tooltips ([AC-12.1](spec.md#ac-12-1))
-- [ ] Previous/Next follow the playlist and are greyed out when there is none ([AC-12.2](spec.md#ac-12-2))
-- [ ] The 10 s buttons seek as fast as the keys ([AC-12.3](spec.md#ac-12-3))
-- [ ] Stop returns to the start screen and remembers the position ([AC-12.4](spec.md#ac-12-4))
-- [ ] They hide with the controls, work with the keyboard and screen readers ([AC-12.5](spec.md#ac-12-5))
-- [ ] On a narrow window Previous, Play/Pause and Next stay; the rest is in the menu ([AC-12.6](spec.md#ac-12-6))
+- [x] Control bar: Previous, Back 10 s, Play/Pause, Forward 10 s, Next, Stop, with tooltips ([AC-12.1](spec.md#ac-12-1))
+- [x] Previous/Next follow the playlist and are greyed out when there is none ([AC-12.2](spec.md#ac-12-2))
+- [x] The 10 s buttons seek as fast as the keys ([AC-12.3](spec.md#ac-12-3))
+- [x] Stop pauses and rewinds the video to its first position; the file stays open, and the old position is not remembered (changed by the user on 2026-12-28) ([AC-12.4](spec.md#ac-12-4))
+- [x] They hide with the controls, work with the keyboard and screen readers ([AC-12.5](spec.md#ac-12-5))
+- [x] On a narrow window Previous, Play/Pause and Next stay; the rest is in the menu ([AC-12.6](spec.md#ac-12-6))
 
 ### Customizable shortcuts ([FR-13](spec.md#fr-13-customizable-keyboard-shortcuts))
 - [ ] A "Keyboard shortcuts" page in the preferences lists every action with its key ([AC-13.1](spec.md#ac-13-1))
@@ -139,6 +139,15 @@ Hover the bar to see a small picture of that moment.
 - [ ] If the folder can't be read, the file plays anyway ([AC-16.6](spec.md#ac-16-6))
 - [ ] Large folders don't freeze the window ([AC-16.7](spec.md#ac-16-7))
 - [ ] The playlist panel shows the queued files; the switch explains itself ([AC-16.8](spec.md#ac-16-8))
+
+### Tidy the saved positions ([FR-17](spec.md#fr-17-tidy-the-saved-positions))
+- [ ] Positions older than N days are dropped; N is a setting, default 7, 0 = never ([AC-17.1](spec.md#ac-17-1))
+- [ ] Positions at or past P % of the video, or of videos that ended, are dropped; P is a setting, default 95 ([AC-17.2](spec.md#ac-17-2))
+- [ ] The player stores each video's length to apply that; old entries only expire by age ([AC-17.3](spec.md#ac-17-3))
+- [ ] The rules run at start, when saving and on the button ([AC-17.4](spec.md#ac-17-4))
+- [ ] Two rows and a "Clean up saved positions now" button in the preferences ([AC-17.5](spec.md#ac-17-5))
+- [ ] Videos on unplugged drives keep their positions ([AC-17.6](spec.md#ac-17-6))
+- [ ] Settings are saved; the resume file stays readable by older versions ([AC-17.7](spec.md#ac-17-7))
 
 ## Not part of version 1
 - Network shares, URLs and streams as a goal

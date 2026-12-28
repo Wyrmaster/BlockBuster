@@ -2,7 +2,7 @@
 
 [spec](spec.md) · [spec (readable)](spec-humanreadable.md) · [plan](plan.md) · [plan (readable)](plan-humanreadable.md) · [tasks](tasks.md) · [tasks (readable)](tasks-humanreadable.md)
 
-Status: In progress (FR-12 to FR-16 added, approved)
+Status: In progress (FR-12 to FR-16 approved, FR-17 awaiting approval)
 
 ## Problem
 The user watches local video on Fedora with GNOME. The players available there (for example Cine) are not as good as
@@ -132,12 +132,12 @@ The control bar next to the progress line gets a full transport row, left to rig
 Forward 10 s, Next, Stop. Phone width keeps Previous, Play/Pause and Next visible and moves the rest into the overflow
 menu.
 
-- [ ] <a id="ac-12-1"></a>**AC-12.1** The control bar shows Previous, Back 10 s, Play/Pause, Forward 10 s, Next and Stop, each with a tooltip that names its key
-- [ ] <a id="ac-12-2"></a>**AC-12.2** Previous and Next follow the playlist exactly like their keys (repeat and shuffle respected); they are disabled when there is nothing to go to
-- [ ] <a id="ac-12-3"></a>**AC-12.3** Back and Forward 10 s use the same exact, coalesced seek as the keyboard and meet the limits of FR-1
-- [ ] <a id="ac-12-4"></a>**AC-12.4** Stop ends playback, saves the resume position, and returns to the start screen without closing the window
-- [ ] <a id="ac-12-5"></a>**AC-12.5** The buttons follow the auto-hide of the controls (FR-7), work with the keyboard focus, and have accessible names for screen readers
-- [ ] <a id="ac-12-6"></a>**AC-12.6** At phone width at least Previous, Play/Pause and Next stay visible; the other buttons are reachable from the menu
+- [x] <a id="ac-12-1"></a>**AC-12.1** The control bar shows Previous, Back 10 s, Play/Pause, Forward 10 s, Next and Stop, each with a tooltip that names its key
+- [x] <a id="ac-12-2"></a>**AC-12.2** Previous and Next follow the playlist exactly like their keys (repeat and shuffle respected); they are disabled when there is nothing to go to
+- [x] <a id="ac-12-3"></a>**AC-12.3** Back and Forward 10 s use the same exact, coalesced seek as the keyboard and meet the limits of FR-1
+- [x] <a id="ac-12-4"></a>**AC-12.4** Stop pauses playback and seeks to the very first position (exact seek, like the keyboard); the file stays loaded, the window shows its first frame, the playlist and current item stay, and the old position is not saved for resume (the file reopens from the start). MPRIS reports Paused at position 0 and Play resumes from there; with nothing loaded Stop does nothing. Button, key and MPRIS Stop behave identically (changed by the user on 2026-12-28)
+- [x] <a id="ac-12-5"></a>**AC-12.5** The buttons follow the auto-hide of the controls (FR-7), work with the keyboard focus, and have accessible names for screen readers
+- [x] <a id="ac-12-6"></a>**AC-12.6** At phone width at least Previous, Play/Pause and Next stay visible; the other buttons are reachable from the menu
 
 ### FR-13 Customizable keyboard shortcuts
 The preferences get a "Keyboard shortcuts" page that lists every action with its key. Clicking a key row waits for the
@@ -187,6 +187,19 @@ opened file plays first; the files before it sit in front of it so Previous work
 - [ ] <a id="ac-16-6"></a>**AC-16.6** If the folder cannot be read (for example outside the Flatpak's file access), the opened file still plays and no error is shown; the manual names this limit
 - [ ] <a id="ac-16-7"></a>**AC-16.7** A folder with 5,000 files opens without freezing the window, and the opened file starts playing at once; the listing is finished within 200 ms or happens in the background and the playlist fills in afterwards
 - [ ] <a id="ac-16-8"></a>**AC-16.8** The change is visible: the playlist panel shows the queued files, and the preferences text says what the switch does
+
+### FR-17 Tidy the saved positions
+Saved positions (FR-5) are removed automatically when they are old or when the video is as good as watched. Both limits
+are set in the preferences, and a button applies them at once. The existing "Clear saved positions" still deletes
+everything.
+
+- [ ] <a id="ac-17-1"></a>**AC-17.1** A saved position that was last saved more than N days ago is removed; N is set in the preferences (default 7; 0 means never)
+- [ ] <a id="ac-17-2"></a>**AC-17.2** A saved position at or beyond P percent of the video's length is removed, and so is one for a video that played to its end; P is set in the preferences (default 95, from 50 to 100)
+- [ ] <a id="ac-17-3"></a>**AC-17.3** The player stores each video's length with its position so the percentage can be applied; entries saved by earlier versions without a length are only subject to the age rule until the video is played again
+- [ ] <a id="ac-17-4"></a>**AC-17.4** The rules run when the saved positions are loaded at start, when a position is saved, and when the button is pressed; a position being written for the running video is never removed while it is below P percent
+- [ ] <a id="ac-17-5"></a>**AC-17.5** The preferences have a row "Forget positions after N days" and a row "Treat as watched at P %", next to the Resume switch, and a button "Clean up saved positions now" that applies both rules at once and shows how many were removed
+- [ ] <a id="ac-17-6"></a>**AC-17.6** Positions of videos that no longer exist are not removed by these rules (the file may be on an unplugged drive); only "Clear saved positions" removes everything
+- [ ] <a id="ac-17-7"></a>**AC-17.7** The settings are saved in the config file; invalid values fall back to the defaults; the resume file stays valid for older versions of the player (the length is an optional field)
 
 ## Out of scope
 - Playing from network shares, URLs and streams as a goal (they may work through mpv, but there is no seek-speed promise)

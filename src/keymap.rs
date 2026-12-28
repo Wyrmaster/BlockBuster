@@ -2,11 +2,6 @@
 //! The table `ACTIONS` holds the default keys of FR-2; the user's changes (FR-13) live in a `KeyMap`, the seek steps
 //! are configurable (`SeekSteps`).
 
-#![allow(
-  dead_code,
-  reason = "the shortcut API is used by T-38 to T-41; remove this with the last of them"
-)]
-
 use std::cell::{Cell, RefCell};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -77,7 +72,12 @@ pub enum SeekStep {
   Small,
   Medium,
   Large,
+  /// The fixed step of the Back and Forward buttons (`BUTTON_SECONDS`); the seek-step settings do not change it.
+  Button,
 }
+
+/// The length of a `SeekStep::Button` seek in seconds.
+pub const BUTTON_SECONDS: f64 = 10.0;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SpeedChange {
@@ -117,6 +117,29 @@ pub enum Action {
   CycleSubtitle,
   /// Next audio track.
   CycleAudio,
+  /// Pauses and rewinds the loaded file to position 0; file and playlist stay (handled by the session).
+  Stop,
+  /// A window-level action that lives as a GTK action with an accelerator (`win.open-files`, ...).
+  App(AppAction),
+}
+
+/// The actions whose key is a GTK accelerator registered from the map, not handled by the key controller.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AppAction {
+  OpenFiles,
+  OpenFolder,
+  Preferences,
+}
+
+impl AppAction {
+  /// The name of the GTK action the accelerator triggers.
+  pub fn gtk_name(self) -> &'static str {
+    match self {
+      Self::OpenFiles => "win.open-files",
+      Self::OpenFolder => "win.open-folder",
+      Self::Preferences => "win.preferences",
+    }
+  }
 }
 
 impl Action {
@@ -133,6 +156,8 @@ impl Action {
         | Self::CycleAudio
         | Self::PlaylistNext
         | Self::PlaylistPrevious
+        | Self::Stop
+        | Self::App(_)
         | Self::Speed(SpeedChange::Reset)
         | Self::SubtitleDelay(DelayChange::Reset)
         | Self::AudioDelay(DelayChange::Reset)
@@ -198,6 +223,17 @@ const fn ctrl(key: Key) -> KeyCombo {
   (key, Modifiers::CTRL)
 }
 
+const fn ctrl_shift(key: Key) -> KeyCombo {
+  (
+    key,
+    Modifiers {
+      ctrl: true,
+      shift: true,
+      ..Modifiers::NONE
+    },
+  )
+}
+
 const fn def(
   id: &'static str,
   label: &'static str,
@@ -217,7 +253,7 @@ const fn def(
 use Direction::{Back, Forward};
 
 /// Every keyboard action with its default keys (FR-2). The order is the order of the preferences page.
-pub static ACTIONS: [ActionDef; 28] = [
+pub static ACTIONS: [ActionDef; 34] = [
   def(
     "toggle-pause",
     "Play or pause",
@@ -301,6 +337,20 @@ pub static ACTIONS: [ActionDef; 28] = [
     Action::Seek(Forward, SeekStep::Large),
     Group::Seeking,
     &[ctrl(Key::Right)],
+  ),
+  def(
+    "seek-back-button",
+    "Back 10 s (button step)",
+    Action::Seek(Back, SeekStep::Button),
+    Group::Seeking,
+    &[ctrl_shift(Key::Left)],
+  ),
+  def(
+    "seek-forward-button",
+    "Forward 10 s (button step)",
+    Action::Seek(Forward, SeekStep::Button),
+    Group::Seeking,
+    &[ctrl_shift(Key::Right)],
   ),
   def(
     "volume-up",
@@ -401,6 +451,27 @@ pub static ACTIONS: [ActionDef; 28] = [
     &[plain(Key::Escape)],
   ),
   def(
+    "open-files",
+    "Open files",
+    Action::App(AppAction::OpenFiles),
+    Group::Window,
+    &[ctrl(Key::Char('o'))],
+  ),
+  def(
+    "open-folder",
+    "Open folder",
+    Action::App(AppAction::OpenFolder),
+    Group::Window,
+    &[ctrl_shift(Key::Char('o'))],
+  ),
+  def(
+    "preferences",
+    "Preferences",
+    Action::App(AppAction::Preferences),
+    Group::Window,
+    &[ctrl(Key::Char(','))],
+  ),
+  def(
     "playlist-next",
     "Next in playlist",
     Action::PlaylistNext,
@@ -413,6 +484,13 @@ pub static ACTIONS: [ActionDef; 28] = [
     Action::PlaylistPrevious,
     Group::Playlist,
     &[plain(Key::Char('p'))],
+  ),
+  def(
+    "stop",
+    "Stop",
+    Action::Stop,
+    Group::Playback,
+    &[shift(Key::Space)],
   ),
 ];
 
@@ -481,7 +559,8 @@ impl KeyMap {
 
   fn add_free(&mut self, slot: usize, combos: &[KeyCombo]) {
     for &combo in combos {
-      if !Self::reserved(combo) && self.owner(combo).is_none() {
+      let typed = matches!(ACTIONS[slot].action, Action::App(_)) && types_text(combo);
+      if !Self::reserved(combo) && !typed && self.owner(combo).is_none() {
         self.keys[slot].push(combo);
       }
     }
@@ -491,14 +570,18 @@ impl KeyMap {
     self.keys.iter().position(|keys| keys.contains(&combo))
   }
 
-  /// Keys the window system or a text field needs: Alt and Super combinations, F1 (help), F10 (menu), Ctrl+Q and
-  /// Ctrl+W. (A bare modifier key cannot be a `Key`, so it never gets here.)
+  /// Keys the window system or a text field needs: Alt and Super combinations, F1 (help), F10 (menu), Ctrl+Q,
+  /// Ctrl+W, Tab and Shift+Tab. (A bare modifier key cannot be a `Key`, so it never gets here.)
   pub fn reserved(combo: KeyCombo) -> bool {
     let (key, modifiers) = combo;
     if modifiers.alt || modifiers.logo {
       return true;
     }
     if matches!(key, Key::F(1) | Key::F(10)) {
+      return true;
+    }
+    // Tab and Shift+Tab move the focus, in the window and in text fields.
+    if key == Key::Tab && !modifiers.ctrl {
       return true;
     }
     modifiers == Modifiers::CTRL && matches!(key, Key::Char('q') | Key::Char('w'))
@@ -549,7 +632,8 @@ impl KeyMap {
     let held = replacing.filter(|old| self.keys[own].contains(old));
     if let Some(other) = self.owner(combo).filter(|&slot| slot != own) {
       self.keys[other].retain(|&key| key != combo);
-      self.keys[other].extend(held);
+      let typed = matches!(ACTIONS[other].action, Action::App(_));
+      self.keys[other].extend(held.filter(|&key| !(typed && types_text(key))));
     }
     self.keys[own].retain(|&key| Some(key) != held);
     if !self.keys[own].contains(&combo) {
@@ -591,7 +675,7 @@ impl KeyMap {
   /// Whether an action has exactly its default keys.
   pub fn is_default(&self, action: Action) -> bool {
     let slot = slot_of(action);
-    self.keys[slot] == ACTIONS[slot].defaults
+    same_keys(&self.keys[slot], ACTIONS[slot].defaults)
   }
 
   /// The actions that differ from the defaults, with their keys: what the config file stores.
@@ -599,10 +683,31 @@ impl KeyMap {
     ACTIONS
       .iter()
       .zip(&self.keys)
-      .filter(|(def, keys)| keys.as_slice() != def.defaults)
+      .filter(|(def, keys)| !same_keys(keys, def.defaults))
       .map(|(def, keys)| (def.id, keys.clone()))
       .collect()
   }
+}
+
+/// The same keys, whatever their order: taking a default key away and adding it again changes nothing.
+fn same_keys(left: &[KeyCombo], right: &[KeyCombo]) -> bool {
+  left.len() == right.len() && left.iter().all(|combo| right.contains(combo))
+}
+
+/// Whether a text field uses this key to type or edit (a key without Ctrl, except function keys, Enter and Escape).
+/// An accelerator on such a key would take it away from the field.
+pub fn types_text(combo: KeyCombo) -> bool {
+  let (key, modifiers) = combo;
+  !modifiers.ctrl
+    && !modifiers.alt
+    && !modifiers.logo
+    && !matches!(key, Key::F(_) | Key::Enter | Key::Escape)
+}
+
+/// Whether the key survives the config file: its text form reads back as the same key. A key such as a no-break
+/// space or a control character does not.
+pub fn storable(combo: KeyCombo) -> bool {
+  parse_combo(&format_combo(combo)) == Some(combo)
 }
 
 /// Names of the keys that are not a single character or a function key.
@@ -711,6 +816,7 @@ pub fn display_combo(combo: KeyCombo) -> String {
 }
 
 /// The default table as Markdown, for the README (a test keeps the two in step).
+#[allow(dead_code, reason = "the README key-table test of T-50 is its caller")]
 pub fn default_table_markdown() -> String {
   let mut table = String::from("| Group | Action | Default keys |\n| --- | --- | --- |\n");
   for def in &ACTIONS {
@@ -731,6 +837,7 @@ pub fn default_table_markdown() -> String {
 
 thread_local! {
   static ACTIVE: RefCell<KeyMap> = RefCell::new(KeyMap::default());
+  static GENERATION: Cell<u64> = const { Cell::new(0) };
 }
 
 /// The map in use; the defaults until `set_active` is called. GTK code runs on one thread.
@@ -741,6 +848,17 @@ pub fn active() -> KeyMap {
 /// For the preferences and the config load: takes effect with the next key press.
 pub fn set_active(map: KeyMap) {
   ACTIVE.with(|cell| *cell.borrow_mut() = map);
+  GENERATION.with(|count| count.set(count.get() + 1));
+}
+
+/// Changes with every `set_active`, so a widget can refresh what it shows (tooltips) only when the keys changed.
+pub fn generation() -> u64 {
+  GENERATION.with(Cell::get)
+}
+
+/// Reads the active map without cloning it.
+pub fn with_active<R>(read: impl FnOnce(&KeyMap) -> R) -> R {
+  ACTIVE.with(|map| read(&map.borrow()))
 }
 
 /// What the key does in the active map.
@@ -805,6 +923,7 @@ impl SeekSteps {
       SeekStep::Small => self.small,
       SeekStep::Medium => self.medium,
       SeekStep::Large => self.large,
+      SeekStep::Button => BUTTON_SECONDS,
     }
   }
 }
@@ -947,9 +1066,9 @@ mod tests {
       ..Modifiers::NONE
     };
     assert_eq!(lookup(Key::Left, alt), None);
-    assert_eq!(lookup(Key::Right, ctrl_shift), None);
+    assert_eq!(lookup(Key::Up, ctrl_shift), None);
     assert_eq!(lookup(Key::Char('c'), Modifiers::CTRL), None);
-    assert_eq!(lookup(Key::Space, Modifiers::SHIFT), None);
+    assert_eq!(lookup(Key::Space, Modifiers::CTRL), None);
     assert_eq!(lookup(Key::Up, Modifiers::CTRL), None);
     assert_eq!(lookup(Key::Char('q'), Modifiers::NONE), None);
   }
@@ -1051,6 +1170,9 @@ mod tests {
       Action::LeaveFullscreen,
       Action::PlaylistNext,
       Action::PlaylistPrevious,
+      Action::Stop,
+      Action::Seek(Back, SeekStep::Button),
+      Action::Seek(Forward, SeekStep::Button),
     ];
     for action in all {
       assert_eq!(ACTIONS.iter().filter(|def| def.action == action).count(), 1);
@@ -1060,7 +1182,7 @@ mod tests {
       assert_eq!(slot_of_id(def.id), Some(index));
       assert!(!def.label.is_empty());
     }
-    assert_eq!(ACTIONS.len(), 28);
+    assert_eq!(ACTIONS.len(), 34);
   }
 
   #[test]
@@ -1180,7 +1302,11 @@ mod tests {
     ] {
       assert!(KeyMap::reserved(combo(text)), "{text}");
     }
+    for text in ["tab", "shift+tab"] {
+      assert!(KeyMap::reserved(combo(text)), "{text}");
+    }
     for text in [
+      "ctrl+tab",
       "q",
       "w",
       "ctrl+left",
@@ -1233,6 +1359,21 @@ mod tests {
     );
     assert_eq!(map.keys(Action::TogglePause), [combo("m")]);
     assert_eq!(map.keys(Action::ToggleMute), [combo("space")]);
+  }
+
+  #[test]
+  fn text_typing_keys_never_reach_an_app_action() {
+    let open = Action::App(AppAction::OpenFiles);
+    let map = KeyMap::with_overrides(&[("open-files", vec![combo("y"), combo("ctrl+x")])]);
+    assert_eq!(map.keys(open), [combo("ctrl+x")]);
+    let mut map = KeyMap::default();
+    let old = map.keys(open)[0];
+    map.assign(Action::TogglePause, combo("y")).unwrap();
+    assert_eq!(map.swap(Action::TogglePause, old, Some(combo("y"))), Ok(()));
+    assert!(
+      map.keys(open).is_empty(),
+      "the plain key y is not handed over"
+    );
   }
 
   #[test]
@@ -1351,6 +1492,78 @@ mod tests {
     assert_eq!(table.lines().count(), ACTIONS.len() + 2);
     assert!(table.contains("| Seeking | Seek forward, large step | `Ctrl+Right` |"));
     assert!(table.contains("| Window | Fullscreen | `F`, `Enter` |"));
+  }
+
+  #[test]
+  fn the_button_step_is_fixed_and_has_its_own_keys() {
+    assert_eq!(SeekSteps::default().seconds(SeekStep::Button), 10.0);
+    assert_eq!(
+      SeekSteps::new(1.0, 600.0, 600.0).seconds(SeekStep::Button),
+      10.0
+    );
+    let map = KeyMap::default();
+    let back = Action::Seek(Back, SeekStep::Button);
+    assert_eq!(map.keys(back), [combo("ctrl+shift+left")]);
+    assert_eq!(map.lookup(Key::Space, Modifiers::SHIFT), Some(Action::Stop));
+    assert!(!Action::Stop.repeats());
+    assert!(back.repeats());
+  }
+
+  #[test]
+  fn no_default_key_is_reserved() {
+    for def in &ACTIONS {
+      for &key in def.defaults {
+        assert!(!KeyMap::reserved(key), "{}", def.id);
+      }
+    }
+    for text in ["ctrl+shift+left", "ctrl+shift+right", "shift+space"] {
+      assert!(
+        ACTIONS
+          .iter()
+          .any(|def| def.defaults.contains(&combo(text))),
+        "{text}"
+      );
+    }
+  }
+
+  #[test]
+  fn taking_a_default_key_away_and_back_is_not_a_change() {
+    let mut map = KeyMap::default();
+    let fullscreen = Action::ToggleFullscreen;
+    map.remove(fullscreen, combo("f"));
+    assert!(!map.is_default(fullscreen));
+    map.assign(fullscreen, combo("f")).unwrap();
+    assert_eq!(map.keys(fullscreen), [combo("enter"), combo("f")]);
+    assert!(map.is_default(fullscreen));
+    assert!(map.overrides().is_empty());
+  }
+
+  #[test]
+  fn keys_a_text_field_types_are_told_apart() {
+    assert!(types_text(combo("a")));
+    assert!(types_text(combo("shift+a")));
+    assert!(types_text(combo("left")));
+    assert!(types_text(combo("backspace")));
+    assert!(!types_text(combo("ctrl+o")));
+    assert!(!types_text(combo("f5")));
+    assert!(!types_text(combo("enter")));
+  }
+
+  #[test]
+  fn only_keys_that_read_back_are_storable() {
+    assert!(storable(combo("ctrl+shift+left")));
+    assert!(storable((Key::Char('+'), Modifiers::NONE)));
+    assert!(!storable((Key::Char('\u{a0}'), Modifiers::NONE)));
+    assert!(!storable((Key::Char('\u{7}'), Modifiers::NONE)));
+    assert!(!storable((Key::Char(' '), Modifiers::NONE)));
+  }
+
+  #[test]
+  fn changing_the_active_map_bumps_the_generation() {
+    let before = generation();
+    set_active(KeyMap::default());
+    assert_eq!(generation(), before + 1);
+    assert_eq!(with_active(|map| map.keys(Action::TogglePause).len()), 1);
   }
 
   #[test]

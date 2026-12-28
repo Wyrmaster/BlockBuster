@@ -52,7 +52,7 @@ def measure(s):
   col = [y for y in range(1080) if not desktop(img.getpixel((960, y)))]
   G['left'], G['right'], G['top'], G['bottom'] = row[0], row[-1], col[0], col[-1]
   G['bar_y'] = G['bottom'] - 34
-  G['track'] = (G['left'] + 117, G['right'] - 237)
+  G['track'] = (G['left'] + 297, G['right'] - 238)
   print(f"note: window {G['left']},{G['top']} to {G['right']},{G['bottom']}, bar y {G['bar_y']}", flush=True)
 
 
@@ -100,7 +100,7 @@ def idle_spot(s):
 
 def is_paused(s):
   """The play button shows a triangle while paused (the bar must be visible)."""
-  return s.image().getpixel((G['left'] + 41, G['bar_y']))[0] > 150
+  return s.image().getpixel((G['left'] + 112, G['bar_y']))[0] > 150
 
 
 def set_paused(s, wanted):

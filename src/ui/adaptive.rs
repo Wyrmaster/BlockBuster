@@ -5,6 +5,8 @@
 
 use adw::prelude::*;
 
+use super::transport;
+
 /// The narrowest width the window can be resized to (a phone in portrait).
 pub const MIN_WIDTH: i32 = 360;
 pub const MIN_HEIGHT: i32 = 300;
@@ -42,6 +44,15 @@ pub fn install(
     compact.add_setter(&widget, "visible", Some(&false.to_value()));
   }
   window.add_breakpoint(compact);
+  follow_layout(window);
+}
+
+/// Back, Forward and Stop leave the control bar in both narrow layouts (they carry `hide-narrow`); their menu entries
+/// are enabled, and so shown, exactly then.
+fn follow_layout(window: &adw::ApplicationWindow) {
+  window.connect_current_breakpoint_notify(|window| {
+    transport::set_menu_entries_enabled(window, window.current_breakpoint().is_some());
+  });
 }
 
 /// What both narrow layouts have: the sidebar over the video, no volume, and a smaller margin around the control bar.

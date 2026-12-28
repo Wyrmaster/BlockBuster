@@ -2,9 +2,9 @@
 
 [spec](spec.md) · [spec (readable)](spec-humanreadable.md) · [plan](plan.md) · [plan (readable)](plan-humanreadable.md) · [tasks](tasks.md) · [tasks (readable)](tasks-humanreadable.md)
 
-Status: In progress (Steps 10 to 15 added, approved)
+Status: In progress (Steps 10 to 15 approved, Step 16 awaiting approval)
 
-Progress: 38 / 56
+Progress: 43 / 60
 
 
 ## Step 1: Setup (3 / 3)
@@ -70,23 +70,23 @@ Progress: 38 / 56
 - [x] **T-35** Write the README ([details](tasks.md#t-35))
 - [x] **T-36** Final test on your machine against all criteria ([details](tasks.md#t-36))
 
-## Step 10: Customizable keys (1 / 5)
+## Step 10: Customizable keys (5 / 5)
 - [x] **T-37** One table of all actions with their default keys, and the rules for assigning, swapping and refusing keys ([details](tasks.md#t-37))
-- [ ] **T-38** Save only your changes in the config file; a damaged entry falls back to the default ([details](tasks.md#t-38))
-- [ ] **T-39** The window uses that table and changes apply at once ([details](tasks.md#t-39))
-- [ ] **T-40** "Keyboard shortcuts" page in the preferences with capture, Swap/Cancel and reset ([details](tasks.md#t-40))
-- [ ] **T-41** Tooltips and menus show your keys ([details](tasks.md#t-41))
+- [x] **T-38** Save only your changes in the config file; a damaged entry falls back to the default ([details](tasks.md#t-38))
+- [x] **T-39** The window uses that table and changes apply at once ([details](tasks.md#t-39))
+- [x] **T-40** "Keyboard shortcuts" page in the preferences with capture, Swap/Cancel and reset ([details](tasks.md#t-40))
+- [x] **T-41** Tooltips and menus show your keys ([details](tasks.md#t-41))
 
-## Step 11: Transport buttons (0 / 4)
-- [ ] **T-42** New actions Stop and 10 s seek, and Stop returning to the start screen ([details](tasks.md#t-42))
-- [ ] **T-43** The playlist can tell whether there is a previous or next item ([details](tasks.md#t-43))
-- [ ] **T-44** The six buttons in the control bar with tooltips and states ([details](tasks.md#t-44))
-- [ ] **T-45** Narrow windows move three buttons into the menu; test at both sizes ([details](tasks.md#t-45))
+## Step 11: Transport buttons (4 / 4)
+- [x] **T-42** New actions Stop and 10 s seek, and Stop pausing at the first position (changed by the user on 2026-12-28) ([details](tasks.md#t-42))
+- [x] **T-43** The playlist can tell whether there is a previous or next item ([details](tasks.md#t-43))
+- [x] **T-44** The six buttons in the control bar with tooltips and states ([details](tasks.md#t-44))
+- [x] **T-45** Narrow windows move three buttons into the menu; test at both sizes ([details](tasks.md#t-45))
 
-## Step 12: Debian package (0 / 4)
-- [ ] **T-46** Check build on Debian 13 and fallbacks for newer GTK parts ([details](tasks.md#t-46))
-- [ ] **T-47** The `.deb` recipe and a local build script ([details](tasks.md#t-47))
-- [ ] **T-48** GitHub builds the `.deb` on a tag and attaches it to the release ([details](tasks.md#t-48))
+## Step 12: Debian package (3 / 4)
+- [x] **T-46** Check build on Debian 13 and fallbacks for newer GTK parts ([details](tasks.md#t-46))
+- [x] **T-47** The `.deb` recipe and a local build script ([details](tasks.md#t-47))
+- [x] **T-48** GitHub builds the `.deb` on a tag and attaches it to the release ([details](tasks.md#t-48)) (CI proof comes after the push)
 - [ ] **T-49** Install, start and remove it in a clean Debian 13 container ([details](tasks.md#t-49))
 
 ## Step 13: Manual and release (0 / 3)
@@ -99,6 +99,12 @@ Progress: 38 / 56
 - [x] **T-54** Opening one video queues them, with a preferences switch that is on by default ([details](tasks.md#t-54))
 - [ ] **T-55** Test it with one file, several files, a folder, the switch off, a huge folder and an unreadable folder ([details](tasks.md#t-55))
 
-## Step 15: Track keys (0 / 1)
-- [ ] **T-56** Keys for subtitles on/off, next subtitle track and next audio track, with a message naming the track ([details](tasks.md#t-56))
+## Step 15: Track keys (1 / 1)
+- [x] **T-56** Keys for subtitles on/off, next subtitle track and next audio track, with a message naming the track ([details](tasks.md#t-56))
+
+## Step 16: Tidy the saved positions (0 / 4)
+- [ ] **T-57** Store each video's length and a rule that drops old or nearly finished positions ([details](tasks.md#t-57))
+- [ ] **T-58** The player saves the length, drops finished videos, and keeps the two limits as settings ([details](tasks.md#t-58))
+- [ ] **T-59** Preferences rows for the two limits and a "Clean up saved positions now" button ([details](tasks.md#t-59))
+- [ ] **T-60** One-time cleanup of your two existing files, with a backup ([details](tasks.md#t-60))
 

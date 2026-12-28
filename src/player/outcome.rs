@@ -1,6 +1,6 @@
 //! What a key action did, and the on-screen text for it.
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum Outcome {
   /// Seconds, negative for backwards.
   Seek(f64),
@@ -14,6 +14,8 @@ pub enum Outcome {
   /// Milliseconds.
   SubtitleDelay(i32),
   AudioDelay(i32),
+  /// A finished message, for the track keys (it names the track).
+  Text(String),
 }
 
 impl Outcome {
@@ -24,11 +26,12 @@ impl Outcome {
       Self::Volume(percent) => format!("Volume {} %", number(percent)),
       Self::SubtitleDelay(ms) => format!("Subtitle delay {}", delay(ms)),
       Self::AudioDelay(ms) => format!("Audio delay {}", delay(ms)),
+      Self::Text(text) => text,
       Self::Muted(_) | Self::Paused(_) | Self::Frame { .. } => self.state_message().to_string(),
     }
   }
 
-  fn state_message(self) -> &'static str {
+  fn state_message(&self) -> &'static str {
     match self {
       Self::Muted(true) => "Muted",
       Self::Muted(false) => "Unmuted",
@@ -98,6 +101,14 @@ mod tests {
     assert_eq!(
       Outcome::Frame { forward: false }.message(),
       "Previous frame"
+    );
+  }
+
+  #[test]
+  fn text_is_shown_as_it_is() {
+    assert_eq!(
+      Outcome::Text("Subtitles off".into()).message(),
+      "Subtitles off"
     );
   }
 
