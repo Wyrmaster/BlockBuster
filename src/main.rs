@@ -19,6 +19,10 @@ use player::engine::Engine;
 type EngineSlot = Rc<RefCell<Option<Rc<Engine>>>>;
 
 fn main() -> glib::ExitCode {
+  // Opening a video from the file manager can start the app with this set; libadwaita then ignores the desktop's
+  // dark/light setting (it comes through the settings portal) and the dialogs turn light on a dark desktop.
+  // Still single-threaded here, which `remove_var` needs.
+  std::env::remove_var("ADW_DISABLE_PORTAL");
   // `std::env::args` would panic on a file name that is not UTF-8.
   let os_args: Vec<std::ffi::OsString> = std::env::args_os().collect();
   let args: Vec<String> = os_args
