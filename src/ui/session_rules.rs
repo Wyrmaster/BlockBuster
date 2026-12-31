@@ -6,6 +6,19 @@ use std::os::unix::ffi::OsStrExt;
 use std::path::Path;
 use std::time::Duration;
 
+/// FR-20: the window title for the current item: its file name without the extension, then the app name; just the app
+/// name without a current item.
+pub fn window_title(current: Option<&Path>, app_name: &str) -> String {
+  let stem = current
+    .and_then(|path| path.file_stem())
+    .map(|stem| stem.to_string_lossy())
+    .filter(|stem| !stem.is_empty());
+  match stem {
+    Some(stem) => format!("{stem} \u{2014} {app_name}"),
+    None => app_name.to_string(),
+  }
+}
+
 /// Tracks are only saved this long after a load, so the file's default tracks never overwrite the saved choice
 /// before it has been restored.
 pub const TRACKS_SETTLE: Duration = Duration::from_secs(2);
@@ -114,6 +127,12 @@ pub fn wants_siblings(path_count: usize, item_count: usize, is_folder: bool) -> 
   path_count == 1 && item_count == 1 && !is_folder
 }
 
+/// Whether the folder of the opened video is queued: only when the open allows it (a drop on the playlist never
+/// does, AC-19.3) and FR-16 wants it.
+pub fn queue_siblings(allowed: bool, wanted: bool) -> bool {
+  allowed && wanted
+}
+
 /// What Stop does, from whether a load is in flight and whether mpv holds a file.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum StopPlan {
@@ -150,6 +169,40 @@ pub fn random_start(len: usize, seed: u64) -> usize {
 #[cfg(test)]
 mod tests {
   use super::*;
+
+  #[test]
+  fn a_drop_on_the_playlist_never_queues_folder_neighbours() {
+    assert!(queue_siblings(true, true));
+    assert!(!queue_siblings(true, false));
+    assert!(!queue_siblings(false, true));
+  }
+
+  #[test]
+  fn the_title_names_the_current_video() {
+    let title = |path: &str| window_title(Some(Path::new(path)), "BlockBuster");
+    assert_eq!(
+      title("/media/Show S01 E01.mkv"),
+      "Show S01 E01 \u{2014} BlockBuster"
+    );
+    assert_eq!(title("a.b.c.mp4"), "a.b.c \u{2014} BlockBuster");
+    assert_eq!(
+      title("/media/noextension"),
+      "noextension \u{2014} BlockBuster"
+    );
+    assert_eq!(
+      title("https://example.org/clip.webm"),
+      "clip \u{2014} BlockBuster"
+    );
+  }
+
+  #[test]
+  fn without_a_current_video_the_title_is_the_app_name() {
+    assert_eq!(window_title(None, "BlockBuster"), "BlockBuster");
+    assert_eq!(
+      window_title(Some(Path::new("/")), "BlockBuster"),
+      "BlockBuster"
+    );
+  }
 
   #[test]
   fn removing_the_last_playing_item_is_a_stop_and_other_removals_are_not() {

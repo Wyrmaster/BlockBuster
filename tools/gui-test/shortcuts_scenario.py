@@ -2,7 +2,8 @@
 Reset, Reset all), live effect, persistence across a restart, reserved keys, typing in spin rows, hostile config.
 Observed through MPRIS (Rate, PlaybackStatus, Position), config.json and screenshots.
 
-Run: RELEASE=1 tools/gui-test.sh tools/gui-test/shortcuts_scenario.py [screenshot dir]
+Run: GUI_TEST_TIMEOUT=700 RELEASE=1 tools/gui-test.sh tools/gui-test/shortcuts_scenario.py [screenshot dir]
+(takes about 455 s; the default timeout of 180 s would kill it)
 """
 import json
 import os
@@ -373,7 +374,7 @@ def corrupt_configs(s):
 
 
 # --- FR-13 / FR-2: the window-level actions (open files, open folder, preferences) are GTK accelerators; D2 + D4
-ROW_APP = {'open-files': 427, 'open-folder': 482, 'preferences': 537}   # after scrolling the shortcuts page to the end
+ROW_APP = {'open-files': 372, 'open-folder': 427, 'preferences': 482}   # after scrolling the shortcuts page to the end
 CHORD = {'open-files': ('Control_L', 'o'), 'open-folder': ('Control_L', 'Shift_L', 'o'),
          'preferences': ('Control_L', 'comma')}
 

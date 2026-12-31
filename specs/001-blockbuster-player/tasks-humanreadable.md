@@ -2,7 +2,7 @@
 
 [spec](spec.md) · [spec (readable)](spec-humanreadable.md) · [plan](plan.md) · [plan (readable)](plan-humanreadable.md) · [tasks](tasks.md) · [tasks (readable)](tasks-humanreadable.md)
 
-Status: In progress (Steps 10 to 16 approved, Step 16 on 2026-12-28)
+Status: In progress (Steps 10 to 16 approved, Step 16 on 2026-12-28; Steps 17 to 21 draft, waiting for approval)
 
 Progress: 60 / 60
 
@@ -108,3 +108,24 @@ Progress: 60 / 60
 - [x] **T-59** Preferences rows for the two limits and a "Clean up saved positions now" button ([details](tasks.md#t-59))
 - [x] **T-60** One-time cleanup of your two existing files, with a backup ([details](tasks.md#t-60))
 
+
+## Step 17: Player keys from every focus (2 / 2)
+- [x] **T-61** The player takes its keys from buttons, the seek bar and playlist rows; text fields, menus and dialogs keep theirs ([details](tasks.md#t-61))
+- [x] **T-62** Test: seek bar then Up changes the volume, playlist button then Space pauses, dialogs still work ([details](tasks.md#t-62))
+
+## Step 18: Playlist panel (5 / 5)
+- [x] **T-63** Playlist can insert entries at a position and keeps the playing one ([details](tasks.md#t-63))
+- [x] **T-64** The list no longer jumps to the top; a new current entry is scrolled into view only if hidden ([details](tasks.md#t-64))
+- [x] **T-65** Drag entries to reorder, drop files and folders onto the list ([details](tasks.md#t-65))
+- [x] **T-66** F6 shows and hides the playlist and can be changed in the preferences ([details](tasks.md#t-66))
+- [x] **T-67** Test with a 200-entry playlist: scroll position, F6, drops, reorder ([details](tasks.md#t-67))
+
+## Step 19: Title (1 / 1)
+- [x] **T-68** The title bar shows "File name — BlockBuster" and follows the current video ([details](tasks.md#t-68))
+
+## Step 20: README (0 / 2)
+- [ ] **T-69** A headless script takes dark-style screenshots from generated test videos ([details](tasks.md#t-69))
+- [ ] **T-70** The README gets an introduction, feature list, contents, screenshots and the new behaviour ([details](tasks.md#t-70))
+
+## Step 21: Acceptance and release (0 / 1)
+- [ ] **T-71** Full acceptance and regression, release entry 1.2.0; I ask you before tagging ([details](tasks.md#t-71))

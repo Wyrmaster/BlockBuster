@@ -39,6 +39,15 @@ pub fn expand(paths: &[PathBuf]) -> Vec<PathBuf> {
   items
 }
 
+/// The media files of what a drop on the playlist brought: folders are replaced by their media files, subtitle files
+/// and every other file type are left out (FR-19). Unlike `expand`, a file is only kept when it looks like media.
+pub fn media_in(paths: &[PathBuf]) -> Vec<PathBuf> {
+  expand(paths)
+    .into_iter()
+    .filter(|item| is_media(item))
+    .collect()
+}
+
 fn folder_files(folder: &Path) -> Vec<PathBuf> {
   let Ok(entries) = std::fs::read_dir(folder) else {
     return Vec::new();
@@ -156,6 +165,32 @@ mod tests {
 
   fn names(paths: &[PathBuf]) -> Vec<String> {
     paths.iter().map(|path| name_of(path)).collect()
+  }
+
+  #[test]
+  fn a_drop_keeps_media_files_and_the_media_of_folders_only() {
+    let dir = scratch("drop");
+    let folder = dir.join("season");
+    std::fs::create_dir_all(&folder).unwrap();
+    for name in ["ep2.mkv", "ep10.mkv", "notes.txt"] {
+      std::fs::write(folder.join(name), b"x").unwrap();
+    }
+    for name in ["one.mp4", "one.srt", "readme.txt"] {
+      std::fs::write(dir.join(name), b"x").unwrap();
+    }
+    let dropped = vec![
+      dir.join("readme.txt"),
+      dir.join("one.srt"),
+      dir.join("one.mp4"),
+      folder,
+    ];
+    assert_eq!(
+      names(&media_in(&dropped)),
+      ["one.mp4", "ep2.mkv", "ep10.mkv"]
+    );
+    assert!(media_in(&[dir.join("readme.txt")]).is_empty());
+    assert!(media_in(&[]).is_empty());
+    let _ = std::fs::remove_dir_all(&dir);
   }
 
   #[test]
@@ -350,6 +385,21 @@ mod tests {
     assert_eq!(list.len(), 5000);
     assert_eq!(index, 2500);
     assert_eq!(name_of(&list[4999]), "clip4999.mkv");
+    let _ = std::fs::remove_dir_all(&dir);
+  }
+
+  #[test]
+  fn a_dropped_folder_of_5000_files_is_read_quickly() {
+    let dir = scratch("drop-many");
+    for number in 0..5000 {
+      touch(&dir, format!("clip{number}.mkv"));
+    }
+    let started = std::time::Instant::now();
+    let items = media_in(std::slice::from_ref(&dir));
+    let elapsed = started.elapsed();
+    println!("media_in on 5000 files: {elapsed:?}");
+    assert_eq!(items.len(), 5000);
+    assert!(elapsed < std::time::Duration::from_millis(200));
     let _ = std::fs::remove_dir_all(&dir);
   }
 }

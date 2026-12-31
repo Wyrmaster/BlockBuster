@@ -2,7 +2,7 @@
 
 [spec](spec.md) · [spec (readable)](spec-humanreadable.md) · [plan](plan.md) · [plan (readable)](plan-humanreadable.md) · [tasks](tasks.md) · [tasks (readable)](tasks-humanreadable.md)
 
-Status: In progress (FR-12 to FR-17 approved, FR-17 on 2026-12-28)
+Status: In progress (FR-12 to FR-17 approved, FR-17 on 2026-12-28; FR-18 to FR-21 approved 2026-12-31, FR-22 draft)
 
 ## Problem
 The user watches local video on Fedora with GNOME. The players available there (for example Cine) are not as good as
@@ -201,6 +201,48 @@ everything.
 - [x] <a id="ac-17-6"></a>**AC-17.6** Positions of videos that no longer exist are not removed by these rules (the file may be on an unplugged drive); only "Clear saved positions" removes everything
 - [x] <a id="ac-17-7"></a>**AC-17.7** The settings are saved in the config file; invalid values fall back to the defaults; the resume file stays valid for older versions of the player (the length is an optional field)
 
+### FR-18 Player keys work from every focus
+Today a focused control keeps some keys for itself: after moving the seek bar the arrow keys move the slider instead of
+changing the volume, and after clicking the playlist button Space clicks that button instead of pausing. From now on the
+keys of FR-2 and FR-13 always reach the player, wherever the focus is.
+
+- [x] <a id="ac-18-1"></a>**AC-18.1** With the focus on the seek bar, any button (including the playlist toggle and the transport buttons) or a playlist row, every key bound to a player action performs that action: Up/Down change the volume, Left/Right seek, Space pauses or resumes, Enter toggles fullscreen
+- [x] <a id="ac-18-2"></a>**AC-18.2** After dragging the seek bar with the mouse, Up/Down change the volume and show the volume message
+- [x] <a id="ac-18-3"></a>**AC-18.3** After showing or hiding the playlist with its button, Space pauses or resumes and does not click the button again
+- [x] <a id="ac-18-4"></a>**AC-18.4** Text fields (for example the key capture dialog) and open menus or popovers still receive their own keys; keys in dialogs such as the preferences are not taken by the player
+- [ ] <a id="ac-18-5"></a>**AC-18.5** Because the player takes the keys, Space and Enter no longer activate a focused button and the arrow keys no longer move the seek bar slider or the playlist selection; every control stays usable with the mouse, and the manual says so
+
+### FR-19 Playlist drag and drop and a key for the panel
+Entries of the playlist panel can be reordered by dragging them. Video files and folders dragged from the file manager
+onto the panel are added to the playlist. A new action "Show or hide playlist" has its own key.
+
+- [x] <a id="ac-19-1"></a>**AC-19.1** Dragging an entry within the panel moves it; a line shows where it will land; the dragged entry keeps its identity, so the current-item marker stays on the video that is playing and playback is not interrupted
+- [x] <a id="ac-19-2"></a>**AC-19.2** After a reorder, Next, Previous, repeat and shuffle follow the new order
+- [x] <a id="ac-19-3"></a>**AC-19.3** Dropping files or folders from the file manager onto the panel adds their media files at the drop position (same file filter as FR-5, folders scanned in natural order as for Open folder, no neighbours of single files as in FR-16); other file types are ignored; the video that is playing keeps playing
+- [x] <a id="ac-19-4"></a>**AC-19.4** Dropping onto the video area works as before
+- [x] <a id="ac-19-5"></a>**AC-19.5** The action "Show or hide playlist" has the default key F6, works from every focus (FR-18), appears in the keyboard shortcut preferences where it can be changed, and its key is shown in the tooltip of the playlist button and in the shortcut overview (AC-13.9)
+
+### FR-20 Current video in the title bar
+- [x] <a id="ac-20-1"></a>**AC-20.1** The window title is the file name of the current video without its extension, then " — BlockBuster" (for example "Avatar Seven Havens S01 E01 — BlockBuster")
+- [x] <a id="ac-20-2"></a>**AC-20.2** The title changes when another entry starts (double-click, Next, Previous, end of a file, a new open) and is plain "BlockBuster" while no video is current
+- [x] <a id="ac-20-3"></a>**AC-20.3** Only the file name is shown, never the folder path; the title is the same on phone and desktop layouts
+
+### FR-21 Playlist keeps its scroll position
+- [x] <a id="ac-21-1"></a>**AC-21.1** Double-clicking an entry of a long playlist starts it and the list stays where it is; it does not jump to the top
+- [x] <a id="ac-21-2"></a>**AC-21.2** Removing, reordering or adding entries and the playlist advancing by itself never reset the scroll position to the top
+- [x] <a id="ac-21-3"></a>**AC-21.3** When Next, Previous or the end of a file makes an entry current that is outside the visible part of the list, the list scrolls just far enough to show it; an entry that is already visible does not move the list
+- [x] <a id="ac-21-4"></a>**AC-21.4** Hiding and showing the panel keeps the scroll position
+
+### FR-22 README with screenshots
+The README manual (FR-15) is reworked to be easier to read: a short introduction with the main features, a table of
+contents, screenshots of the player, and more explanation per topic. It ships in the same release as FR-18 to FR-21.
+
+- [ ] <a id="ac-22-1"></a>**AC-22.1** The README starts with what BlockBuster is, a feature list, and a table of contents that links to every section
+- [ ] <a id="ac-22-2"></a>**AC-22.2** It shows screenshots in the dark style: the player with controls, the playlist panel, the preferences, the keyboard shortcut page and the phone-width layout; the image files live in the repository and are made by a headless script, never on a desktop
+- [ ] <a id="ac-22-3"></a>**AC-22.3** The screenshots show only generated test media, no copyrighted video
+- [ ] <a id="ac-22-4"></a>**AC-22.4** The manual describes FR-18 to FR-21 (keys from every focus and its trade-off, drag and drop, F6, the title, scroll behaviour) and the keyboard table lists the new key
+- [ ] <a id="ac-22-5"></a>**AC-22.5** Every section of the existing manual is still there and still correct; the installation and development sections keep their content
+
 ## Out of scope
 - Playing from network shares, URLs and streams as a goal (they may work through mpv, but there is no seek-speed promise)
 - DVD and Blu-ray menus, TV tuner, video recording
@@ -211,9 +253,12 @@ everything.
 - Recent-files list, RPM package
 - Debian packages for Debian 12 or older, other architectures than amd64, an apt repository (the `.deb` is a release download)
 - Customizing mouse actions
+- Keys with modifiers in the shortcut capture (raised, then withdrawn: Ctrl and Shift combinations already work)
 - Pattern matching of file names (only "all media files of the folder"), subfolders, adding siblings on drag and drop
 
 ## Resolved questions
+- FR-19: dropping a file that is already in the playlist adds it again, no duplicate check (confirmed 2026-12-31)
+- FR-21 (AC-21.3): the list scrolls to a new current entry only when it is out of view (confirmed 2026-12-31)
 - Seek times stay as proposed: 150 ms on HD, 350 ms on 4K with hardware decoding (raised from 300 ms after measuring)
 - Seek steps (5 / 30 / 60 s) and the default keys stay as proposed
 - No recent-files list in v1; only resume positions (FR-5)

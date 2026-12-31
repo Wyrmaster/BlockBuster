@@ -31,7 +31,7 @@ tasks are in `specs/001-blockbuster-player/`. User-facing docs (benchmark, GUI h
 | `src/ui/` | GTK widgets: window, chrome (controls overlay), seek bar, preview card, OSD, menus, input | `window.rs`, `chrome.rs`, `keys.rs`, `seekbar.rs`, `preview.rs` |
 | `src/ui/` (window behaviour) | `adaptive` (phone/desktop layout), `window_actions`, `window_geometry`, `ontop`, `inhibit` (idle inhibit), `context_menu`, `snapshot` (screenshot action) | `window_actions.rs`, `adaptive.rs` |
 | `src/ui/` (transport row) | `transport` (Previous, Back 10 s, Play/Pause, Forward 10 s, Next, Stop buttons, `run`, the `win.transport-*` menu actions for phone width) | `transport.rs` |
-| `src/ui/` (session, lists, dialogs) | `session` (playback session: load, end of file, resume, notices) with pure `session_rules`; `playlist_panel`, `preferences`, `open_dialogs` | `session.rs`, `session_rules.rs` |
+| `src/ui/` (session, lists, dialogs) | `session` (playback session: load, end of file, resume, notices) with pure `session_rules`; `playlist_panel` (+ pure `playlist_math`: drop slot, scroll target), `preferences`, `open_dialogs` | `session.rs`, `session_rules.rs` |
 | `src/store/` | JSON persistence under the user dirs: `atomic` (write via temp file + rename), `json`, `config`, `resume` (+ FR-17 `prune`) + `resume_cache`, `window_state`; `attack_tests` holds hostile-input tests | `atomic.rs`, `config.rs`, `resume.rs` |
 | `src/mpris/` | MPRIS2 D-Bus service (`org.mpris.MediaPlayer2`): `model` (pure state), `interfaces` (zbus objects) | `mod.rs` |
 | `src/playlist.rs`, `src/media_files.rs` | playlist model (order, repeat, shuffle, remove rules); media/subtitle file-type detection and folder scanning | `playlist.rs`, `media_files.rs` |

@@ -111,6 +111,8 @@ pub enum Action {
   AudioDelay(DelayChange),
   PlaylistNext,
   PlaylistPrevious,
+  /// Shows or hides the playlist panel (a window action, handled by the session).
+  TogglePlaylist,
   /// Shows or hides the subtitles (engine behaviour follows with T-56).
   ToggleSubtitles,
   /// Next subtitle track, then off.
@@ -156,6 +158,7 @@ impl Action {
         | Self::CycleAudio
         | Self::PlaylistNext
         | Self::PlaylistPrevious
+        | Self::TogglePlaylist
         | Self::Stop
         | Self::App(_)
         | Self::Speed(SpeedChange::Reset)
@@ -253,7 +256,7 @@ const fn def(
 use Direction::{Back, Forward};
 
 /// Every keyboard action with its default keys (FR-2). The order is the order of the preferences page.
-pub static ACTIONS: [ActionDef; 34] = [
+pub static ACTIONS: [ActionDef; 35] = [
   def(
     "toggle-pause",
     "Play or pause",
@@ -484,6 +487,13 @@ pub static ACTIONS: [ActionDef; 34] = [
     Action::PlaylistPrevious,
     Group::Playlist,
     &[plain(Key::Char('p'))],
+  ),
+  def(
+    "toggle-playlist",
+    "Show or hide playlist",
+    Action::TogglePlaylist,
+    Group::Playlist,
+    &[plain(Key::F(6))],
   ),
   def(
     "stop",
@@ -1170,6 +1180,7 @@ mod tests {
       Action::LeaveFullscreen,
       Action::PlaylistNext,
       Action::PlaylistPrevious,
+      Action::TogglePlaylist,
       Action::Stop,
       Action::Seek(Back, SeekStep::Button),
       Action::Seek(Forward, SeekStep::Button),
@@ -1182,7 +1193,7 @@ mod tests {
       assert_eq!(slot_of_id(def.id), Some(index));
       assert!(!def.label.is_empty());
     }
-    assert_eq!(ACTIONS.len(), 34);
+    assert_eq!(ACTIONS.len(), 35);
   }
 
   #[test]
@@ -1420,6 +1431,26 @@ mod tests {
     map.assign(Action::ToggleMute, combo("d")).expect("free");
     map.reset_all();
     assert_eq!(map, KeyMap::default());
+  }
+
+  #[test]
+  fn binding_f6_to_another_action_leaves_the_playlist_toggle_without_a_key() {
+    let map = KeyMap::with_overrides(&[("toggle-pause", vec![combo("f6")])]);
+    assert_eq!(
+      map.lookup(Key::F(6), Modifiers::NONE),
+      Some(Action::TogglePause)
+    );
+    assert!(map.keys(Action::TogglePlaylist).is_empty());
+  }
+
+  #[test]
+  fn overrides_without_the_playlist_toggle_give_it_the_default_f6() {
+    let map = KeyMap::with_overrides(&[("toggle-pause", vec![combo("p")])]);
+    assert_eq!(map.keys(Action::TogglePlaylist), [combo("f6")]);
+    assert_eq!(
+      map.lookup(Key::F(6), Modifiers::NONE),
+      Some(Action::TogglePlaylist)
+    );
   }
 
   #[test]

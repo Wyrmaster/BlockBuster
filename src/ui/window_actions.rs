@@ -9,7 +9,7 @@ use gtk::{gdk, gio, glib};
 
 use super::mouse::Activity;
 use super::osd::Osd;
-use super::{context_menu, ontop, snapshot};
+use super::{context_menu, ontop, session, snapshot};
 use crate::keymap::{Action, SpeedChange};
 use crate::player::engine::Engine;
 use crate::player::screenshot;
@@ -21,6 +21,7 @@ const FLIP_HORIZONTAL: &str = "flip-horizontal";
 const FLIP_VERTICAL: &str = "flip-vertical";
 const ON_TOP: &str = "always-on-top";
 const SHOT: &str = "screenshot";
+const TOGGLE_PLAYLIST: &str = "toggle-playlist";
 
 /// The action a plain key triggers, if any. Only keys the keymap does not use.
 pub fn action_for_key(character: char) -> Option<&'static str> {
@@ -72,6 +73,14 @@ fn add_actions(
   add_speed_and_tracks(window, engine, osd);
   add_screenshot(window, engine, osd, video);
   add_on_top(window, osd);
+  add_playlist_toggle(window);
+}
+
+/// The right-click menu entry for the playlist panel; the key goes through `keys`.
+fn add_playlist_toggle(window: &adw::ApplicationWindow) {
+  let action = gio::SimpleAction::new(TOGGLE_PLAYLIST, None);
+  action.connect_activate(|_, _| session::toggle_playlist());
+  window.add_action(&action);
 }
 
 fn show_error(osd: &Osd, what: &str, error: &dyn std::fmt::Display) {

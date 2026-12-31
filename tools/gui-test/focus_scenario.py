@@ -1,8 +1,8 @@
 """D9 regression: initial keyboard focus must not sit on a transport button. First Space after opening pauses (no key
 sent first), Space after clicking Previous/Next/Stop, after closing Preferences and in fullscreen, and Tab still
-reaches the buttons (focus ring) with Space and Enter activating the focused one.
+reaches the buttons (focus ring); since FR-18 the player's keys (Space, Enter) win over the focused button.
 
-Run: RELEASE=1 tools/gui-test.sh tools/gui-test/focus_scenario.py [screenshot dir]
+Run: GUI_TEST_TIMEOUT=400 RELEASE=1 tools/gui-test.sh tools/gui-test/focus_scenario.py [screenshot dir]  (about 130 s)
 """
 import os
 import sys
@@ -178,12 +178,16 @@ def activate(s, app, box, found):
   before = status()
   press(s, 'space')
   time.sleep(0.6)
-  check('Tab to Play, Space activates it (toggles pause)', before != status(), f'{before}->{status()}')
+  check('Tab to Play, Space toggles pause (the player takes the key, FR-18)', before != status(), f'{before}->{status()}')
   mid = status()
+  windowed = window_box(s)
   press(s, 'Return')
-  time.sleep(0.6)
-  check('Enter on the focused Play button toggles again (no fullscreen)', status() != mid, f'{mid}->{status()}')
+  time.sleep(1.5)
+  check('Enter on the focused Play button is the fullscreen key, not a click (FR-18.5)',
+        status() == mid and window_box(s) != windowed, f'{mid}->{status()}')
   s.shot('focus-after-enter')
+  press(s, 'Return')
+  time.sleep(1.0)
 
 
 def main():

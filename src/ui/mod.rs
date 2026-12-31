@@ -14,6 +14,7 @@ pub mod mouse;
 pub mod ontop;
 pub mod open_dialogs;
 pub mod osd;
+pub mod playlist_math;
 pub mod playlist_panel;
 pub mod preferences;
 pub mod press_guard;

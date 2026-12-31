@@ -2,7 +2,7 @@
 
 [spec](spec.md) · [spec (readable)](spec-humanreadable.md) · [plan](plan.md) · [plan (readable)](plan-humanreadable.md) · [tasks](tasks.md) · [tasks (readable)](tasks-humanreadable.md)
 
-Status: In progress (FR-12 to FR-17 approved, FR-17 on 2026-12-28)
+Status: In progress (FR-12 to FR-17 approved, FR-17 on 2026-12-28; FR-18 to FR-22 draft, waiting for approval)
 
 Covers [FR-1](spec.md#fr-1-instant-seeking) to [FR-11](spec.md#fr-11-build-and-release).
 
@@ -246,6 +246,47 @@ releases.
   `~/.local/share/blockbuster/resume.json` and the Flatpak file once, probing the length of each existing video with
   `ffprobe` and dropping the entries of our test runs (paths under `~/.cache/bb-*`, `/tmp`), after a backup copy.
 
+## FR-18 Player keys from every focus ([T-61](tasks.md#t-61), [T-62](tasks.md#t-62))
+`ui/keys.rs` already catches keys in the capture phase and asks `focus_keeps` whether the focused control wants the key.
+Today a button keeps Space and Enter, a slider keeps the arrows. Change: only a text field (typing keys), an open popover
+(arrows, Space, Enter, Esc) and anything inside an `adw::Dialog` (new `Focused::Dialog`, keeps every key, so the
+preferences and the capture dialog stay usable) keep keys. Buttons, sliders, playlist rows and "nothing" keep none, so the
+player gets them. `plain_key_kept` shrinks accordingly; the unit tests are rewritten to the new table. Consequence
+(AC-18.5): Space and Enter no longer press a focused button, arrows no longer move the seek slider or playlist selection;
+documented in the manual. Risk: a dialog that is not an `adw::Dialog` (file chooser portal is out of process, the about
+window is an `adw::AboutDialog`, fine).
+
+## FR-19 and FR-21 Playlist panel ([T-63](tasks.md#t-63) to [T-66](tasks.md#t-66))
+- **Model**: `Playlist::insert_at(index, items)` inserts at a position and keeps the current item (index shifts when
+  inserting before it); `move_item` already keeps the current item, covered by new tests. New `Request::Insert { at, paths }`.
+- **Rebuild**: `PlaylistPanel::apply` today calls `list.remove_all()` for every state change, which resets the scroll
+  position (the cause of the jump to 0). New rule: if the item list is unchanged only the current marker (CSS classes) is
+  updated; if it changed the rows are rebuilt and the vertical adjustment is restored afterwards (clamped, applied once the
+  new height is known). A pure helper `scroll_target(row_top, row_height, view_top, view_height) -> Option<f64>` decides
+  AC-21.3 (scroll just far enough, only when the new current row is out of view); unit-tested.
+- **Drag and drop**: each row gets a `gtk::DragSource` (payload: the row index as `u32`); the `ListBox` gets one
+  `gtk::DropTarget` for `u32` and `gdk::FileList`. A pure `drop_slot(y, row_tops, count) -> usize` turns the pointer
+  position into an insert position (upper half of a row = before it); a CSS class on the row shows the drop line. A `u32`
+  drop sends `Request::Move`, a file drop sends `Request::Insert` with `media_files::expand` applied (same filter as
+  FR-5, no sibling expansion). Dropping on the video keeps `ui/drop.rs` as is. The panel already owns no state; `session`
+  carries the requests out and the playing video is untouched.
+- **Key F6**: new `Action::TogglePlaylist` in the `keymap::ACTIONS` table (group Playlist, default F6, label "Show / hide
+  playlist"), handled in `keys::run_window_action` by `session::toggle_playlist()` (flips `show-sidebar` of the split view),
+  like Next and Previous. It appears in the shortcut preferences and menus automatically through the table; the playlist
+  toggle button's tooltip uses `shortcut_label` like the transport buttons (AC-13.9). The right-click menu gets a matching entry (`win.toggle-playlist`) with the key hint (added during implementation, approved by the Technical Lead).
+
+## FR-20 Title ([T-67](tasks.md#t-67))
+A pure `window_title(current: Option<&Path>) -> String` in `session_rules` (file stem, then " — BlockBuster"; plain
+"BlockBuster" without a current item). `Session::refresh_panel` is the single place where the current item is known
+after every change, so it also sets the title of the window (`split.root()` as `gtk::Window`). Unit tests cover odd names
+(no extension, dots, a URL).
+
+## FR-22 README with screenshots ([T-68](tasks.md#t-68), [T-69](tasks.md#t-69))
+A new headless scenario `tools/gui-test/screenshots_scenario.py` (private mutter session, `prefer-dark`, generated media
+from `tools/make-testmedia.sh`) writes the PNGs to `docs/screenshots/` (player, playlist, preferences, shortcuts, phone
+width). The README is restructured by hand around them. PNGs are optimized (`oxipng` or `pngquant` if installed, otherwise
+only downscaled to a fixed width) to stay small in git.
+
 ## Tests
 - Unit tests: coalescer, keymap, playlist (repeat/shuffle/next/prev), resume rules, time formatting, thumbnail buckets,
   config round trip and corrupt-file recovery.
@@ -270,6 +311,10 @@ releases.
 - If a load fails, the old thumbnail worker keeps the previous file (hover does nothing because the duration is gone).
 
 ## Risks
+- FR-18 takes Space and Enter from focused buttons and the arrows from sliders (accepted by the user, AC-18.5); dialogs stay safe through `Focused::Dialog`.
+- FR-19 drag and drop is hard to drive headlessly; the position maths (`drop_slot`) and the model (`insert_at`, `move_item`) are unit-tested, the GUI scenario drops files through the harness and tests reorder through the same `Request` path.
+- Flatpak: files dragged from the file manager arrive as document-portal paths; the existing video-area drop already handles them, the panel uses the same `paths_of`.
+- Debian 13 (GTK 4.18): `DragSource`, `DropTarget`, `compute_bounds` all exist there; checked with `cargo check --no-default-features` in CI.
 - Exact-seek speed on long-GOP files (see FR-1).
 - `libmpv2` crate gaps for the render API (fallback: own FFI module).
 - Flatpak packaging of mpv with NVDEC (see FR-6). Packaging is last so it cannot block the player itself.

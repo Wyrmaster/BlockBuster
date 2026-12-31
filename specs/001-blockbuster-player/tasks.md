@@ -2,7 +2,7 @@
 
 [spec](spec.md) · [spec (readable)](spec-humanreadable.md) · [plan](plan.md) · [plan (readable)](plan-humanreadable.md) · [tasks](tasks.md) · [tasks (readable)](tasks-humanreadable.md)
 
-Status: In progress (Steps 10 to 16 approved, Step 16 on 2026-12-28)
+Status: In progress (Steps 10 to 16 approved, Step 16 on 2026-12-28; Steps 17 to 21 draft, waiting for approval)
 
 
 ## Step 1: Setup
@@ -115,3 +115,31 @@ Order: T-37 first (T-42 adds actions to its table). Steps 10, 11 and 12 can run 
 - [x] <a id="t-59"></a>**T-59** Preferences: the two rows and the "Clean up saved positions now" button with the number removed; GUI test ([FR-17](spec.md#fr-17-tidy-the-saved-positions), [AC-17.5](spec.md#ac-17-5))
 - [x] <a id="t-60"></a>**T-60** One-time cleanup of the two existing resume files (backup, probe lengths with ffprobe, drop test-run entries); report what was removed ([FR-17](spec.md#fr-17-tidy-the-saved-positions), [AC-17.1](spec.md#ac-17-1), [AC-17.2](spec.md#ac-17-2)) **Done 2026-12-28:** backups `resume.json.bak-20261228-111232` next to both files; 17 test-run entries removed (host 18 to 2, Flatpak 10 to 9), Flatpak portal entries kept.
 
+
+## Step 17: Player keys from every focus
+
+- [x] <a id="t-61"></a>**T-61** `ui/keys.rs`: add `Focused::Dialog` (anything inside an `adw::Dialog` keeps every key); buttons, sliders and list rows keep none; text fields and open popovers as before; rewrite the `focus_keeps` unit tests ([FR-18](spec.md#fr-18-player-keys-work-from-every-focus), [AC-18.1](spec.md#ac-18-1), [AC-18.4](spec.md#ac-18-4))
+- [x] <a id="t-62"></a>**T-62** GUI scenario: click the seek bar then Up changes the volume; toggle the playlist with the mouse then Space pauses and resumes; Left/Right/Enter from a focused button and a playlist row; preferences and the key capture dialog still take their keys ([AC-18.2](spec.md#ac-18-2), [AC-18.3](spec.md#ac-18-3), [AC-18.4](spec.md#ac-18-4))
+
+## Step 18: Playlist panel
+
+- [x] <a id="t-63"></a>**T-63** `Playlist::insert_at` (keeps the current item, clamps the position) and tests for `insert_at` and `move_item` with the current item before, at and after the move ([FR-19](spec.md#fr-19-playlist-drag-and-drop-and-a-key-for-the-panel), [AC-19.1](spec.md#ac-19-1), [AC-19.2](spec.md#ac-19-2), [AC-19.3](spec.md#ac-19-3))
+- [x] <a id="t-64"></a>**T-64** Panel update without rebuilding when only the current item changed; rebuild with the scroll position restored otherwise; pure `scroll_target` for scrolling a new current row into view only when out of view; unit tests ([FR-21](spec.md#fr-21-playlist-keeps-its-scroll-position), [AC-21.1](spec.md#ac-21-1) to [AC-21.4](spec.md#ac-21-4))
+- [x] <a id="t-65"></a>**T-65** Drag and drop in the panel: row drag source, list drop target for rows and files, pure `drop_slot`, drop line, `Request::Insert` handled by the session with `media_files::expand`; the video-area drop stays as is ([AC-19.1](spec.md#ac-19-1), [AC-19.3](spec.md#ac-19-3), [AC-19.4](spec.md#ac-19-4))
+- [x] <a id="t-66"></a>**T-66** Action `TogglePlaylist` (default F6, label "Show or hide playlist") in the key table, `session::toggle_playlist`, tooltip of the playlist button with the current key, shortcut preferences and overview; tests for the table and conflicts ([AC-19.5](spec.md#ac-19-5))
+- [x] <a id="t-67"></a>**T-67** GUI scenario: 200-entry playlist, double-click far down keeps the scroll position, Next scrolls an off-screen current entry into view, F6 from every focus, file drop at a position, reorder through the request path ([AC-19.1](spec.md#ac-19-1) to [AC-19.5](spec.md#ac-19-5), [AC-21.1](spec.md#ac-21-1) to [AC-21.4](spec.md#ac-21-4))
+
+## Step 19: Title
+
+- [x] <a id="t-68"></a>**T-68** Pure `window_title` in `session_rules` (file stem + " — BlockBuster", plain name without a current item) with unit tests for odd names; the session sets the window title in `refresh_panel`; checked in the GUI scenario on desktop and phone width ([FR-20](spec.md#fr-20-current-video-in-the-title-bar), [AC-20.1](spec.md#ac-20-1) to [AC-20.3](spec.md#ac-20-3))
+
+## Step 20: README
+
+- [ ] <a id="t-69"></a>**T-69** `tools/gui-test/screenshots_scenario.py`: dark style, generated media, writes optimized PNGs to `docs/screenshots/` (player, playlist, preferences, shortcuts, phone width) ([FR-22](spec.md#fr-22-readme-with-screenshots), [AC-22.2](spec.md#ac-22-2), [AC-22.3](spec.md#ac-22-3))
+- [ ] <a id="t-70"></a>**T-70** README rework: introduction, feature list, table of contents, screenshots, the new behaviour of FR-18 to FR-21 including the key trade-off, F6 in the key table; old sections and install/development content kept ([AC-22.1](spec.md#ac-22-1), [AC-22.4](spec.md#ac-22-4), [AC-22.5](spec.md#ac-22-5))
+
+## Step 21: Acceptance and release
+
+- [ ] <a id="t-71"></a>**T-71** Acceptance for FR-18 to FR-22 (headless, silent), full regression with `tools/check.sh`, complexity, `cargo check --no-default-features`, metainfo release entry 1.2.0; the Technical Lead asks the user before the tag ([FR-18](spec.md#fr-18-player-keys-work-from-every-focus) to [FR-22](spec.md#fr-22-readme-with-screenshots))
+
+Order: T-61 and T-63 are independent. T-64 to T-66 touch `playlist_panel.rs` and `session.rs` and run one after the other; T-66 touches `keymap.rs` and `keys.rs` after T-61. T-68 after T-64 (same `refresh_panel`). T-69 needs T-61 to T-68 done so the screenshots show the final player; T-70 follows T-69.

@@ -163,21 +163,29 @@ fn attach(window: &gtk::Window, engine: &Weak<Engine>, osd: &Rc<Osd>, activity: 
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Focused {
-  Nothing,
-  Button,
-  Slider,
+  /// No focus, or a control that has no use for the player's keys: buttons, the seek bar and playlist rows. The
+  /// player takes every key from them (FR-18).
+  Other,
   TextField,
   /// Inside a popover, such as the track menu: it navigates with the arrows, Enter, Space and Esc.
   Popup,
+  /// Inside a dialog (preferences, key capture, about): the dialog keeps every key.
+  Dialog,
 }
 
 /// Whether the focused control keeps this key. A text field keeps everything it types or edits with (letters, Space,
-/// Backspace, Delete, Home, End, Tab, PageUp/Down, arrows, also with Shift). For the other controls only unmodified keys
-/// are left to them, so Shift and Ctrl with the arrows still seek. A slider keeps just the arrows (Space and Enter stay with the player), a button just Space and
-/// Enter, a text field all of them, an open popover the arrows, Space, Enter and Esc.
+/// Backspace, Delete, Home, End, Tab, PageUp/Down, arrows, also with Shift). An open popover keeps the unmodified
+/// arrows, Space, Enter and Esc, and a dialog keeps all keys. Nothing else does: with the focus on the seek bar, a button
+/// or a playlist row the player still gets Space, Enter and the arrows.
 fn focus_keeps(focused: Focused, key: Key, modifiers: Modifiers) -> bool {
-  (focused == Focused::TextField && keymap::types_text((key, modifiers)))
-    || plain_key_kept(focused, key, modifiers)
+  match focused {
+    Focused::Other => false,
+    Focused::Dialog => true,
+    Focused::TextField => {
+      keymap::types_text((key, modifiers)) || plain_key_kept(focused, key, modifiers)
+    }
+    Focused::Popup => plain_key_kept(focused, key, modifiers),
+  }
 }
 
 fn plain_key_kept(focused: Focused, key: Key, modifiers: Modifiers) -> bool {
@@ -186,13 +194,10 @@ fn plain_key_kept(focused: Focused, key: Key, modifiers: Modifiers) -> bool {
   }
   let arrow = matches!(key, Key::Left | Key::Right | Key::Up | Key::Down);
   let activate = matches!(key, Key::Space | Key::Enter);
-  let popup = arrow || activate || key == Key::Escape;
   match focused {
-    Focused::Nothing => false,
-    Focused::Button => activate,
-    Focused::Slider => arrow,
     Focused::TextField => arrow || activate,
-    Focused::Popup => popup,
+    Focused::Popup => arrow || activate || key == Key::Escape,
+    Focused::Other | Focused::Dialog => false,
   }
 }
 
@@ -202,22 +207,20 @@ fn claims(window: &gtk::Window, key: Key, modifiers: Modifiers, action: Action) 
     return false;
   }
   let focused =
-    gtk::prelude::RootExt::focus(window).map_or(Focused::Nothing, |widget| classify(&widget));
+    gtk::prelude::RootExt::focus(window).map_or(Focused::Other, |widget| classify(&widget));
   !focus_keeps(focused, key, modifiers)
 }
 
 fn classify(widget: &gtk::Widget) -> Focused {
-  if widget.ancestor(gtk::Popover::static_type()).is_some() {
+  if widget.ancestor(adw::Dialog::static_type()).is_some() {
+    Focused::Dialog
+  } else if widget.ancestor(gtk::Popover::static_type()).is_some() {
     Focused::Popup
-  } else if widget.is::<gtk::Button>() || widget.is::<gtk::MenuButton>() {
-    Focused::Button
-  } else if widget.is::<gtk::Range>() {
-    Focused::Slider
   } else if widget.is::<gtk::Editable>() || widget.ancestor(gtk::Editable::static_type()).is_some()
   {
     Focused::TextField
   } else {
-    Focused::Nothing
+    Focused::Other
   }
 }
 
@@ -238,6 +241,7 @@ fn run_window_action(window: &gtk::Window, action: Action) -> bool {
     Action::LeaveFullscreen => window.set_fullscreened(false),
     Action::PlaylistNext => session::next(),
     Action::PlaylistPrevious => session::previous(),
+    Action::TogglePlaylist => session::toggle_playlist(),
     Action::Stop => session::stop(),
     _ => return false,
   }
@@ -320,19 +324,43 @@ mod tests {
   }
 
   #[test]
-  fn focused_controls_keep_only_their_own_unmodified_keys() {
+  fn buttons_the_seek_bar_and_rows_keep_no_key() {
     let none = Modifiers::NONE;
-    assert!(focus_keeps(Focused::Button, Key::Space, none));
-    assert!(focus_keeps(Focused::Button, Key::Enter, none));
-    assert!(!focus_keeps(Focused::Button, Key::Left, none));
-    assert!(focus_keeps(Focused::Slider, Key::Left, none));
-    assert!(focus_keeps(Focused::Slider, Key::Down, none));
-    assert!(!focus_keeps(Focused::Slider, Key::Space, none));
-    assert!(!focus_keeps(Focused::Slider, Key::Enter, none));
-    assert!(focus_keeps(Focused::TextField, Key::Space, none));
-    assert!(focus_keeps(Focused::TextField, Key::Right, none));
-    assert!(!focus_keeps(Focused::Nothing, Key::Space, none));
-    assert!(!focus_keeps(Focused::Slider, Key::Char('c'), none));
+    for key in [
+      Key::Space,
+      Key::Enter,
+      Key::Left,
+      Key::Right,
+      Key::Up,
+      Key::Down,
+      Key::Char('c'),
+    ] {
+      assert!(!focus_keeps(Focused::Other, key, none), "{key:?}");
+      assert!(
+        !focus_keeps(Focused::Other, key, Modifiers::SHIFT),
+        "{key:?}"
+      );
+    }
+  }
+
+  #[test]
+  fn a_dialog_keeps_every_key() {
+    for key in [
+      Key::Space,
+      Key::Left,
+      Key::Char('m'),
+      Key::F(6),
+      Key::Escape,
+    ] {
+      assert!(
+        focus_keeps(Focused::Dialog, key, Modifiers::NONE),
+        "{key:?}"
+      );
+      assert!(
+        focus_keeps(Focused::Dialog, key, Modifiers::CTRL),
+        "{key:?}"
+      );
+    }
   }
 
   #[test]
@@ -353,8 +381,8 @@ mod tests {
   }
 
   #[test]
-  fn modified_keys_always_go_to_the_player() {
-    for focused in [Focused::Button, Focused::Slider, Focused::Popup] {
+  fn modified_keys_go_to_the_player_unless_a_dialog_has_the_focus() {
+    for focused in [Focused::Other, Focused::Popup] {
       assert!(!focus_keeps(focused, Key::Left, Modifiers::SHIFT));
       assert!(!focus_keeps(focused, Key::Right, Modifiers::CTRL));
       assert!(!focus_keeps(focused, Key::Space, Modifiers::SHIFT));
@@ -395,7 +423,7 @@ mod tests {
         "{key:?}"
       );
       assert!(
-        !focus_keeps(Focused::Nothing, key, Modifiers::NONE),
+        !focus_keeps(Focused::Other, key, Modifiers::NONE),
         "{key:?}"
       );
     }

@@ -149,6 +149,34 @@ Hover the bar to see a small picture of that moment.
 - [x] Videos on unplugged drives keep their positions ([AC-17.6](spec.md#ac-17-6))
 - [x] Settings are saved; the resume file stays readable by older versions ([AC-17.7](spec.md#ac-17-7))
 
+### Player keys work from every focus ([FR-18](spec.md#fr-18-player-keys-work-from-every-focus))
+- [x] With the focus on the seek bar, a button or a playlist row, all player keys still work: arrows, Space, Enter ([AC-18.1](spec.md#ac-18-1))
+- [x] After dragging the seek bar, Up/Down change the volume ([AC-18.2](spec.md#ac-18-2))
+- [x] After clicking the playlist button, Space pauses instead of clicking it again ([AC-18.3](spec.md#ac-18-3))
+- [x] Text fields and open menus keep their own keys ([AC-18.4](spec.md#ac-18-4))
+- [ ] Trade-off: Space/Enter no longer press a focused button and arrows no longer move the seek bar slider or playlist selection; the mouse works as before ([AC-18.5](spec.md#ac-18-5))
+
+### Playlist drag and drop and a key for the panel ([FR-19](spec.md#fr-19-playlist-drag-and-drop-and-a-key-for-the-panel))
+- [x] Drag entries to reorder them; playback of the current video continues ([AC-19.1](spec.md#ac-19-1), [AC-19.2](spec.md#ac-19-2))
+- [x] Drop videos or folders from the file manager onto the panel to add them where you drop ([AC-19.3](spec.md#ac-19-3))
+- [x] Dropping onto the video works as before ([AC-19.4](spec.md#ac-19-4))
+- [x] F6 shows or hides the playlist from anywhere; it can be changed in the preferences ([AC-19.5](spec.md#ac-19-5))
+
+### Current video in the title bar ([FR-20](spec.md#fr-20-current-video-in-the-title-bar))
+- [x] The title reads "File name — BlockBuster" and follows the current video; just "BlockBuster" when there is none ([AC-20.1](spec.md#ac-20-1), [AC-20.2](spec.md#ac-20-2), [AC-20.3](spec.md#ac-20-3))
+
+### Playlist keeps its scroll position ([FR-21](spec.md#fr-21-playlist-keeps-its-scroll-position))
+- [x] Double-clicking an entry no longer scrolls the list to the top ([AC-21.1](spec.md#ac-21-1))
+- [x] Removing, reordering, adding and auto-advance keep the position ([AC-21.2](spec.md#ac-21-2))
+- [x] A new current entry that is out of view is scrolled into view, nothing moves otherwise ([AC-21.3](spec.md#ac-21-3))
+- [x] Hiding and showing the panel keeps the position ([AC-21.4](spec.md#ac-21-4))
+
+### README with screenshots ([FR-22](spec.md#fr-22-readme-with-screenshots))
+- [ ] The README opens with what the player is, a feature list and a table of contents ([AC-22.1](spec.md#ac-22-1))
+- [ ] It shows dark-style screenshots of the player, playlist, preferences, shortcuts and the phone layout, made headlessly from generated test media ([AC-22.2](spec.md#ac-22-2), [AC-22.3](spec.md#ac-22-3))
+- [ ] The manual explains the new behaviour of this release and lists F6 ([AC-22.4](spec.md#ac-22-4))
+- [ ] Nothing of the old manual or the install and development sections is lost ([AC-22.5](spec.md#ac-22-5))
+
 ## Not part of version 1
 - Network shares, URLs and streams as a goal
 - DVD/Blu-ray menus, TV tuner, recording
@@ -161,6 +189,7 @@ Hover the bar to see a small picture of that moment.
 - Matching by file name pattern (all videos of the folder are used), subfolders, adding neighbours on drag and drop
 
 ## Decided
+- Dropping a file that is already in the playlist adds it a second time; the list scrolls to a new current entry only when it is out of view (confirmed 2026-12-31)
 - Seek times 150 ms (HD) and 350 ms (4K, raised after measuring) stay
 - Default keys and 5 / 30 / 60 s steps stay
 - No recent-files list in version 1, only resume positions

@@ -2,7 +2,7 @@
 
 [spec](spec.md) · [spec (readable)](spec-humanreadable.md) · [plan](plan.md) · [plan (readable)](plan-humanreadable.md) · [tasks](tasks.md) · [tasks (readable)](tasks-humanreadable.md)
 
-Status: In progress (FR-12 to FR-17 approved, FR-17 on 2026-12-28)
+Status: In progress (FR-12 to FR-17 approved, FR-17 on 2026-12-28; FR-18 to FR-22 draft, waiting for approval)
 
 ## The idea in short
 We write the player in Rust. mpv (the engine behind many good players) decodes the video; GTK4 and libadwaita draw the
@@ -51,6 +51,11 @@ runs it on every push. Logic is separated from the windows so it can be tested w
 
 - **Tidy positions ([FR-17](spec.md#fr-17-tidy-the-saved-positions)):** every saved position also stores the video length. One small rule function removes entries older than N days or beyond P % and runs when the file loads, when saving and on a button in the preferences. Positions of videos on missing drives are kept. Your two existing files get a one-time cleanup with a backup first.
 
+- **Keys from every focus ([FR-18](spec.md#fr-18-player-keys-work-from-every-focus)):** the player's key handler already sees every key first; it just stops leaving Space, Enter and the arrows to buttons and sliders. Text fields, open menus and all dialogs (preferences, key capture) still keep their keys.
+- **Playlist ([FR-19](spec.md#fr-19-playlist-drag-and-drop-and-a-key-for-the-panel), [FR-21](spec.md#fr-21-playlist-keeps-its-scroll-position)):** the jump to the top happens because the whole list is rebuilt on every change. Now only the "playing" marker is updated when the entries are the same, and the scroll position is restored when they changed. Rows get drag handles for reordering, and the list accepts dropped files; a new model function inserts at a position. F6 is one more entry in the key table.
+- **Title ([FR-20](spec.md#fr-20-current-video-in-the-title-bar)):** one small function builds the text; the session sets it whenever the current video changes.
+- **README ([FR-22](spec.md#fr-22-readme-with-screenshots)):** a headless script takes the screenshots from generated test videos in the dark style; the README is rewritten around them.
+
 ## Main risks
 - Exact seeking in videos with very rare keyframes might be slower than 150 ms. First fix: more buffering and hardware
   decoding. Last resort (only with your OK): quick approximate pictures while you drag, exact on release.
@@ -58,3 +63,5 @@ runs it on every push. Logic is separated from the windows so it can be tested w
 - mpv-devel comes from RPM Fusion; I'll help you enable it if needed.
 - Debian 13 has an older GTK and libadwaita than the player uses now; the check build (T-46) shows how much needs a fallback.
 - Customizable keys must not collide with keys the system keeps for itself; those are refused.
+- Space/Enter stop pressing focused buttons and the arrows stop moving the seek slider (you accepted this); dialogs stay safe.
+- Drag and drop is hard to test headlessly, so the position maths and the playlist model are unit-tested.

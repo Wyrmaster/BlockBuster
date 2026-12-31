@@ -55,6 +55,13 @@ unset DISPLAY WAYLAND_DISPLAY
 start_silent_audio "$runtime" || exit 1
 
 # TMPDIR inside the private runtime dir: the temp folders of the scenarios are deleted with it.
-TMPDIR="$runtime/tmp" BB_BINARY="$binary" BB_CLIP="$clip" BB_SHOTS="$shots" timeout "${GUI_TEST_TIMEOUT:-180}" \
+limit="${GUI_TEST_TIMEOUT:-180}"
+status=0
+TMPDIR="$runtime/tmp" BB_BINARY="$binary" BB_CLIP="$clip" BB_SHOTS="$shots" timeout "$limit" \
   dbus-run-session -- mutter --headless --wayland --no-x11 --virtual-monitor 1920x1080 -- \
-  python3 -I -X utf8 "$scenario"
+  python3 -I -X utf8 "$scenario" || status=$?
+if [[ "$status" -eq 124 ]]; then
+  # A killed scenario prints no result line; say so. Slow scenarios (shortcuts ~455 s) need GUI_TEST_TIMEOUT=600.
+  echo "TIMEOUT after $limit s: $scenario was killed (raise GUI_TEST_TIMEOUT)" >&2
+fi
+exit "$status"

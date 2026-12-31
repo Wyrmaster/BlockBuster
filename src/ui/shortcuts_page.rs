@@ -600,7 +600,7 @@ mod tests {
       attempt(&mut map, open, combo("ctrl+k"), None),
       Attempt::Done
     );
-    assert_eq!(attempt(&mut map, open, combo("f6"), None), Attempt::Done);
+    assert_eq!(attempt(&mut map, open, combo("f7"), None), Attempt::Done);
     assert_eq!(attempt(&mut map, MUTE, combo("o"), None), Attempt::Done);
   }
 

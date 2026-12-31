@@ -1,5 +1,5 @@
-//! The right-click menu on the picture (AC-7.6): open, tracks, speed, aspect ratio, rotate and flip, always on top
-//! and screenshot. Every item is a `win.*` action (see `window_actions`).
+//! The right-click menu on the picture (AC-7.6): open, tracks, speed, aspect ratio, rotate and flip, always on top,
+//! screenshot and the playlist panel. Every item is a `win.*` action (see `window_actions`).
 
 use gtk::prelude::*;
 use gtk::{gdk, gio};
@@ -83,6 +83,11 @@ fn picture_section() -> gio::Menu {
 
 fn window_section() -> gio::Menu {
   let section = gio::Menu::new();
+  section.append_item(&item(
+    "Show or Hide Playlist",
+    "win.toggle-playlist",
+    Action::TogglePlaylist,
+  ));
   section.append(Some("Always on Top"), Some("win.always-on-top"));
   section.append(Some("Screenshot"), Some("win.screenshot"));
   section

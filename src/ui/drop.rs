@@ -47,7 +47,7 @@ fn handle_media(paths: &[PathBuf]) -> bool {
 }
 
 /// The dropped files as local paths (a URI as text for files without one), whether the source sent one or several.
-fn paths_of(value: &glib::Value) -> Vec<PathBuf> {
+pub fn paths_of(value: &glib::Value) -> Vec<PathBuf> {
   let files = match value.get::<gdk::FileList>() {
     Ok(list) => list.files(),
     Err(_) => value.get::<gio::File>().into_iter().collect(),

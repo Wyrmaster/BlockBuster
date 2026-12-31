@@ -132,6 +132,41 @@ impl Playlist {
     }
   }
 
+  /// Inserts items so the first one gets the place `index` (past the end appends); the current item stays the same
+  /// item. In an empty list the first new item becomes current. With shuffle the play order of the old items stays
+  /// and the new ones go to random places after the current one.
+  pub fn insert_at(&mut self, index: usize, new_items: Vec<PathBuf>) {
+    let count = new_items.len();
+    if count == 0 {
+      return;
+    }
+    let index = index.min(self.items.len());
+    let current = self.current_index();
+    self.items.splice(index..index, new_items);
+    let Some(current) = current else {
+      self.rebuild_order(Some(index));
+      return;
+    };
+    if !self.shuffle {
+      self.rebuild_order(Some(Self::index_after_insert(current, index, count)));
+      return;
+    }
+    for entry in &mut self.order {
+      *entry = Self::index_after_insert(*entry, index, count);
+    }
+    for new in index..index + count {
+      self.insert_into_order(new);
+    }
+  }
+
+  fn index_after_insert(entry: usize, at: usize, count: usize) -> usize {
+    if entry >= at {
+      entry + count
+    } else {
+      entry
+    }
+  }
+
   /// Makes the item at `index` current; false when out of range. The play order stays as it is.
   pub fn select(&mut self, index: usize) -> bool {
     match self.order.iter().position(|&entry| entry == index) {
@@ -609,6 +644,63 @@ mod tests {
     playlist.remove(0);
     assert_eq!(playlist.current(), None);
     assert!(!playlist.remove(0));
+  }
+
+  fn names(playlist: &Playlist) -> Vec<String> {
+    playlist
+      .items()
+      .iter()
+      .map(|path| path.to_string_lossy().into_owned())
+      .collect()
+  }
+
+  fn paths(names: &[&str]) -> Vec<PathBuf> {
+    names.iter().map(PathBuf::from).collect()
+  }
+
+  #[test]
+  fn insert_at_puts_the_items_at_the_place_and_keeps_the_current_item() {
+    for shuffle in [false, true] {
+      for at in [0, 1, 2, 3, 99] {
+        let mut playlist = list(3);
+        playlist.set_shuffle(shuffle);
+        playlist.select(2);
+        playlist.insert_at(at, paths(&["a.mkv", "b.mkv"]));
+        let place = at.min(3);
+        let all = names(&playlist);
+        assert_eq!(all.len(), 5);
+        assert_eq!(all[place], "a.mkv");
+        assert_eq!(all[place + 1], "b.mkv");
+        let current = playlist.current_index().expect("current");
+        assert_eq!(all[current], "2.mkv", "shuffle {shuffle} at {at}");
+        assert!(is_permutation(&playlist), "shuffle {shuffle} at {at}");
+      }
+    }
+  }
+
+  #[test]
+  fn insert_at_in_an_empty_list_makes_the_first_new_item_current() {
+    let mut playlist = Playlist::new(1);
+    playlist.insert_at(5, paths(&["a.mkv", "b.mkv"]));
+    assert_eq!(playlist.current_index(), Some(0));
+    assert_eq!(names(&playlist), ["a.mkv", "b.mkv"]);
+    playlist.insert_at(0, Vec::new());
+    assert_eq!(playlist.len(), 2);
+  }
+
+  #[test]
+  fn insert_at_in_a_shuffled_list_still_plays_every_item_once() {
+    for seed in SEEDS {
+      let mut playlist = list_seeded(6, seed);
+      playlist.set_shuffle(true);
+      playlist.insert_at(2, paths(&["a.mkv", "b.mkv", "c.mkv"]));
+      let played = playlist.play_order();
+      let mut sorted = played.clone();
+      sorted.sort_unstable();
+      sorted.dedup();
+      assert_eq!(sorted.len(), played.len(), "seed {seed}");
+      assert!(is_permutation(&playlist), "seed {seed}");
+    }
   }
 
   #[test]

@@ -50,6 +50,8 @@ pub struct Session {
   engine: Weak<Engine>,
   playlist: RefCell<Playlist>,
   panel: Rc<PlaylistPanel>,
+  /// The split view that shows and hides the playlist panel.
+  split: glib::WeakRef<adw::OverlaySplitView>,
   loaded: RefCell<Option<Loaded>>,
   seek_save_pending: Cell<bool>,
   /// Stop came while a file was still loading: when mpv reports it loaded it is rewound and paused instead of resumed.
@@ -77,6 +79,7 @@ pub fn install(engine: &Rc<Engine>, split: &adw::OverlaySplitView) -> Rc<Session
       engine: Rc::downgrade(engine),
       playlist: RefCell::new(Playlist::new(time_seed())),
       panel,
+      split: split.downgrade(),
       loaded: RefCell::new(None),
       seek_save_pending: Cell::new(false),
       stop_on_load: Cell::new(false),
@@ -96,7 +99,7 @@ pub fn install(engine: &Rc<Engine>, split: &adw::OverlaySplitView) -> Rc<Session
 
 /// Opens files and folders as a new playlist (command line, open dialogs).
 pub fn open(paths: &[PathBuf]) {
-  with_session(|session| session.open(paths));
+  with_session(|session| session.open(paths, true));
 }
 
 pub fn next() {
@@ -105,6 +108,15 @@ pub fn next() {
 
 pub fn previous() {
   with_session(|session| session.request(Request::Previous));
+}
+
+/// The "Show or hide playlist" key (FR-19).
+pub fn toggle_playlist() {
+  with_session(|session| {
+    if let Some(split) = session.split.upgrade() {
+      split.set_show_sidebar(!split.shows_sidebar());
+    }
+  });
 }
 
 /// The Stop button, key and MPRIS Stop: pauses and rewinds the loaded file to its first position. The file, the
@@ -248,7 +260,8 @@ impl Session {
     self.switch.borrow_mut().enabled()
   }
 
-  fn open(self: &Rc<Self>, paths: &[PathBuf]) {
+  /// `siblings` is false for a drop on an empty playlist: it opens the dropped files and nothing else (AC-19.3).
+  fn open(self: &Rc<Self>, paths: &[PathBuf], siblings: bool) {
     let items = media_files::expand(paths);
     if items.is_empty() {
       glib::g_debug!(
@@ -258,7 +271,8 @@ impl Session {
       );
       return;
     }
-    let siblings_of = folder_siblings_wanted(paths, &items).then(|| items[0].clone());
+    let wanted = folder_siblings_wanted(paths, &items);
+    let siblings_of = session_rules::queue_siblings(siblings, wanted).then(|| items[0].clone());
     {
       let mut playlist = self.playlist.borrow_mut();
       playlist.set_items(items);
@@ -305,7 +319,7 @@ impl Session {
     self.refresh_panel();
   }
 
-  fn request(&self, request: Request) {
+  fn request(self: &Rc<Self>, request: Request) {
     match request {
       Request::Play(index) => self.play_index(index),
       Request::Remove(index) => self.remove(index),
@@ -313,6 +327,7 @@ impl Session {
         self.playlist.borrow_mut().move_item(from, to);
         self.refresh_panel();
       }
+      Request::Insert { at, paths } => self.insert(at, &paths),
       Request::Next => self.step(true),
       Request::Previous => self.step(false),
       Request::CycleRepeat => {
@@ -330,6 +345,21 @@ impl Session {
         self.refresh_panel();
       }
     }
+  }
+
+  /// Files or folders dropped on the playlist: their media files join the list at `at` (other file types are ignored)
+  /// and the playing video keeps playing. An empty playlist opens them like the Open dialog does.
+  fn insert(self: &Rc<Self>, at: usize, paths: &[PathBuf]) {
+    let items = media_files::media_in(paths);
+    if items.is_empty() {
+      return;
+    }
+    if self.playlist.borrow().is_empty() {
+      self.open(&items, false);
+      return;
+    }
+    self.playlist.borrow_mut().insert_at(at, items);
+    self.refresh_panel();
   }
 
   fn play_index(&self, index: usize) {
@@ -451,12 +481,23 @@ impl Session {
 
   fn refresh_panel(&self) {
     let playlist = self.playlist.borrow();
+    self.show_title(playlist.current());
     self.panel.set_state(PanelState {
       items: playlist.items().to_vec(),
       current: playlist.current_index(),
       repeat: playlist.repeat(),
       shuffle: playlist.shuffle(),
     });
+  }
+
+  /// FR-20: the window title names the current video.
+  fn show_title(&self, current: Option<&Path>) {
+    let window = self.panel.widget().root().and_downcast::<gtk::Window>();
+    if let Some(window) = window {
+      let title = session_rules::window_title(current, crate::app::APP_NAME);
+      glib::g_debug!(LOG_DOMAIN, "title {title}");
+      window.set_title(Some(&title));
+    }
   }
 
   fn on_event(self: &Rc<Self>, event: PlayerEvent) {
