@@ -2,7 +2,7 @@
 
 [spec](spec.md) · [spec (readable)](spec-humanreadable.md) · [plan](plan.md) · [plan (readable)](plan-humanreadable.md) · [tasks](tasks.md) · [tasks (readable)](tasks-humanreadable.md)
 
-Status: In progress (FR-12 to FR-17 approved, FR-17 on 2026-12-28; FR-18 to FR-22 draft, waiting for approval)
+Status: In progress (FR-12 to FR-17 approved, FR-17 on 2026-12-28; FR-18 to FR-22 approved and done 2026-12-31)
 
 Covers [FR-1](spec.md#fr-1-instant-seeking) to [FR-11](spec.md#fr-11-build-and-release).
 

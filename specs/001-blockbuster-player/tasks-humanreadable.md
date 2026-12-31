@@ -2,7 +2,7 @@
 
 [spec](spec.md) · [spec (readable)](spec-humanreadable.md) · [plan](plan.md) · [plan (readable)](plan-humanreadable.md) · [tasks](tasks.md) · [tasks (readable)](tasks-humanreadable.md)
 
-Status: In progress (Steps 10 to 16 approved, Step 16 on 2026-12-28; Steps 17 to 21 draft, waiting for approval)
+Status: In progress (Steps 10 to 16 approved, Step 16 on 2026-12-28; Steps 17 to 21 approved and done 2026-12-31)
 
 Progress: 60 / 60
 
@@ -123,9 +123,9 @@ Progress: 60 / 60
 ## Step 19: Title (1 / 1)
 - [x] **T-68** The title bar shows "File name — BlockBuster" and follows the current video ([details](tasks.md#t-68))
 
-## Step 20: README (0 / 2)
-- [ ] **T-69** A headless script takes dark-style screenshots from generated test videos ([details](tasks.md#t-69))
-- [ ] **T-70** The README gets an introduction, feature list, contents, screenshots and the new behaviour ([details](tasks.md#t-70))
+## Step 20: README (2 / 2)
+- [x] **T-69** A headless script takes dark-style screenshots from generated test videos ([details](tasks.md#t-69))
+- [x] **T-70** The README gets an introduction, feature list, contents, screenshots and the new behaviour ([details](tasks.md#t-70))
 
-## Step 21: Acceptance and release (0 / 1)
-- [ ] **T-71** Full acceptance and regression, release entry 1.2.0; I ask you before tagging ([details](tasks.md#t-71))
+## Step 21: Acceptance and release (1 / 1)
+- [x] **T-71** Full acceptance and regression, release entry 1.2.0; I ask you before tagging ([details](tasks.md#t-71))

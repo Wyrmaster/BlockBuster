@@ -154,7 +154,7 @@ Hover the bar to see a small picture of that moment.
 - [x] After dragging the seek bar, Up/Down change the volume ([AC-18.2](spec.md#ac-18-2))
 - [x] After clicking the playlist button, Space pauses instead of clicking it again ([AC-18.3](spec.md#ac-18-3))
 - [x] Text fields and open menus keep their own keys ([AC-18.4](spec.md#ac-18-4))
-- [ ] Trade-off: Space/Enter no longer press a focused button and arrows no longer move the seek bar slider or playlist selection; the mouse works as before ([AC-18.5](spec.md#ac-18-5))
+- [x] Trade-off: Space/Enter no longer press a focused button and arrows no longer move the seek bar slider or playlist selection; the mouse works as before ([AC-18.5](spec.md#ac-18-5))
 
 ### Playlist drag and drop and a key for the panel ([FR-19](spec.md#fr-19-playlist-drag-and-drop-and-a-key-for-the-panel))
 - [x] Drag entries to reorder them; playback of the current video continues ([AC-19.1](spec.md#ac-19-1), [AC-19.2](spec.md#ac-19-2))
@@ -172,10 +172,10 @@ Hover the bar to see a small picture of that moment.
 - [x] Hiding and showing the panel keeps the position ([AC-21.4](spec.md#ac-21-4))
 
 ### README with screenshots ([FR-22](spec.md#fr-22-readme-with-screenshots))
-- [ ] The README opens with what the player is, a feature list and a table of contents ([AC-22.1](spec.md#ac-22-1))
-- [ ] It shows dark-style screenshots of the player, playlist, preferences, shortcuts and the phone layout, made headlessly from generated test media ([AC-22.2](spec.md#ac-22-2), [AC-22.3](spec.md#ac-22-3))
-- [ ] The manual explains the new behaviour of this release and lists F6 ([AC-22.4](spec.md#ac-22-4))
-- [ ] Nothing of the old manual or the install and development sections is lost ([AC-22.5](spec.md#ac-22-5))
+- [x] The README opens with what the player is, a feature list and a table of contents ([AC-22.1](spec.md#ac-22-1))
+- [x] It shows dark-style screenshots of the player, playlist, preferences, shortcuts and the phone layout, made headlessly from generated test media ([AC-22.2](spec.md#ac-22-2), [AC-22.3](spec.md#ac-22-3))
+- [x] The manual explains the new behaviour of this release and lists F6 ([AC-22.4](spec.md#ac-22-4))
+- [x] Nothing of the old manual or the install and development sections is lost ([AC-22.5](spec.md#ac-22-5))
 
 ## Not part of version 1
 - Network shares, URLs and streams as a goal

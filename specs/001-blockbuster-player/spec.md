@@ -2,7 +2,7 @@
 
 [spec](spec.md) · [spec (readable)](spec-humanreadable.md) · [plan](plan.md) · [plan (readable)](plan-humanreadable.md) · [tasks](tasks.md) · [tasks (readable)](tasks-humanreadable.md)
 
-Status: In progress (FR-12 to FR-17 approved, FR-17 on 2026-12-28; FR-18 to FR-21 approved 2026-12-31, FR-22 draft)
+Status: In progress (FR-12 to FR-17 approved, FR-17 on 2026-12-28; FR-18 to FR-22 approved and done 2026-12-31 (release 1.2.0))
 
 ## Problem
 The user watches local video on Fedora with GNOME. The players available there (for example Cine) are not as good as
@@ -210,7 +210,7 @@ keys of FR-2 and FR-13 always reach the player, wherever the focus is.
 - [x] <a id="ac-18-2"></a>**AC-18.2** After dragging the seek bar with the mouse, Up/Down change the volume and show the volume message
 - [x] <a id="ac-18-3"></a>**AC-18.3** After showing or hiding the playlist with its button, Space pauses or resumes and does not click the button again
 - [x] <a id="ac-18-4"></a>**AC-18.4** Text fields (for example the key capture dialog) and open menus or popovers still receive their own keys; keys in dialogs such as the preferences are not taken by the player
-- [ ] <a id="ac-18-5"></a>**AC-18.5** Because the player takes the keys, Space and Enter no longer activate a focused button and the arrow keys no longer move the seek bar slider or the playlist selection; every control stays usable with the mouse, and the manual says so
+- [x] <a id="ac-18-5"></a>**AC-18.5** Because the player takes the keys, Space and Enter no longer activate a focused button and the arrow keys no longer move the seek bar slider or the playlist selection; every control stays usable with the mouse, and the manual says so
 
 ### FR-19 Playlist drag and drop and a key for the panel
 Entries of the playlist panel can be reordered by dragging them. Video files and folders dragged from the file manager
@@ -237,11 +237,11 @@ onto the panel are added to the playlist. A new action "Show or hide playlist" h
 The README manual (FR-15) is reworked to be easier to read: a short introduction with the main features, a table of
 contents, screenshots of the player, and more explanation per topic. It ships in the same release as FR-18 to FR-21.
 
-- [ ] <a id="ac-22-1"></a>**AC-22.1** The README starts with what BlockBuster is, a feature list, and a table of contents that links to every section
-- [ ] <a id="ac-22-2"></a>**AC-22.2** It shows screenshots in the dark style: the player with controls, the playlist panel, the preferences, the keyboard shortcut page and the phone-width layout; the image files live in the repository and are made by a headless script, never on a desktop
-- [ ] <a id="ac-22-3"></a>**AC-22.3** The screenshots show only generated test media, no copyrighted video
-- [ ] <a id="ac-22-4"></a>**AC-22.4** The manual describes FR-18 to FR-21 (keys from every focus and its trade-off, drag and drop, F6, the title, scroll behaviour) and the keyboard table lists the new key
-- [ ] <a id="ac-22-5"></a>**AC-22.5** Every section of the existing manual is still there and still correct; the installation and development sections keep their content
+- [x] <a id="ac-22-1"></a>**AC-22.1** The README starts with what BlockBuster is, a feature list, and a table of contents that links to every section
+- [x] <a id="ac-22-2"></a>**AC-22.2** It shows screenshots in the dark style: the player with controls, the playlist panel, the preferences, the keyboard shortcut page and the phone-width layout; the image files live in the repository and are made by a headless script, never on a desktop
+- [x] <a id="ac-22-3"></a>**AC-22.3** The screenshots show only generated test media, no copyrighted video
+- [x] <a id="ac-22-4"></a>**AC-22.4** The manual describes FR-18 to FR-21 (keys from every focus and its trade-off, drag and drop, F6, the title, scroll behaviour) and the keyboard table lists the new key
+- [x] <a id="ac-22-5"></a>**AC-22.5** Every section of the existing manual is still there and still correct; the installation and development sections keep their content
 
 ## Out of scope
 - Playing from network shares, URLs and streams as a goal (they may work through mpv, but there is no seek-speed promise)

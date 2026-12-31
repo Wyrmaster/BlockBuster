@@ -2,7 +2,7 @@
 
 [spec](spec.md) · [spec (readable)](spec-humanreadable.md) · [plan](plan.md) · [plan (readable)](plan-humanreadable.md) · [tasks](tasks.md) · [tasks (readable)](tasks-humanreadable.md)
 
-Status: In progress (Steps 10 to 16 approved, Step 16 on 2026-12-28; Steps 17 to 21 draft, waiting for approval)
+Status: In progress (Steps 10 to 16 approved, Step 16 on 2026-12-28; Steps 17 to 21 approved and done 2026-12-31)
 
 
 ## Step 1: Setup
@@ -135,11 +135,11 @@ Order: T-37 first (T-42 adds actions to its table). Steps 10, 11 and 12 can run 
 
 ## Step 20: README
 
-- [ ] <a id="t-69"></a>**T-69** `tools/gui-test/screenshots_scenario.py`: dark style, generated media, writes optimized PNGs to `docs/screenshots/` (player, playlist, preferences, shortcuts, phone width) ([FR-22](spec.md#fr-22-readme-with-screenshots), [AC-22.2](spec.md#ac-22-2), [AC-22.3](spec.md#ac-22-3))
-- [ ] <a id="t-70"></a>**T-70** README rework: introduction, feature list, table of contents, screenshots, the new behaviour of FR-18 to FR-21 including the key trade-off, F6 in the key table; old sections and install/development content kept ([AC-22.1](spec.md#ac-22-1), [AC-22.4](spec.md#ac-22-4), [AC-22.5](spec.md#ac-22-5))
+- [x] <a id="t-69"></a>**T-69** `tools/gui-test/screenshots_scenario.py`: dark style, generated media, writes optimized PNGs to `docs/screenshots/` (player, playlist, preferences, shortcuts, phone width) ([FR-22](spec.md#fr-22-readme-with-screenshots), [AC-22.2](spec.md#ac-22-2), [AC-22.3](spec.md#ac-22-3))
+- [x] <a id="t-70"></a>**T-70** README rework: introduction, feature list, table of contents, screenshots, the new behaviour of FR-18 to FR-21 including the key trade-off, F6 in the key table; old sections and install/development content kept ([AC-22.1](spec.md#ac-22-1), [AC-22.4](spec.md#ac-22-4), [AC-22.5](spec.md#ac-22-5))
 
 ## Step 21: Acceptance and release
 
-- [ ] <a id="t-71"></a>**T-71** Acceptance for FR-18 to FR-22 (headless, silent), full regression with `tools/check.sh`, complexity, `cargo check --no-default-features`, metainfo release entry 1.2.0; the Technical Lead asks the user before the tag ([FR-18](spec.md#fr-18-player-keys-work-from-every-focus) to [FR-22](spec.md#fr-22-readme-with-screenshots))
+- [x] <a id="t-71"></a>**T-71** Acceptance for FR-18 to FR-22 (headless, silent), full regression with `tools/check.sh`, complexity, `cargo check --no-default-features`, metainfo release entry 1.2.0; the Technical Lead asks the user before the tag ([FR-18](spec.md#fr-18-player-keys-work-from-every-focus) to [FR-22](spec.md#fr-22-readme-with-screenshots))
 
 Order: T-61 and T-63 are independent. T-64 to T-66 touch `playlist_panel.rs` and `session.rs` and run one after the other; T-66 touches `keymap.rs` and `keys.rs` after T-61. T-68 after T-64 (same `refresh_panel`). T-69 needs T-61 to T-68 done so the screenshots show the final player; T-70 follows T-69.
