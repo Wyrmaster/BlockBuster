@@ -17,16 +17,17 @@ License: [MIT](LICENSE), copyright 2026 Stefan Pichler.
 ## Features
 
 - **Instant, exact seeking** by key, seek bar click or drag and mouse wheel, with a preview of the frame under the mouse.
-- **Keys for everything**, all of them rebindable, and the player keys work from every part of the window.
+- **Keys for everything**, all of them rebindable; the player keys work everywhere except in text fields, menus and
+  dialogs.
 - **Playlist** with drag and drop (reorder, drop files and folders), repeat, shuffle and the other videos of the folder
-  queued automatically.
+  queued automatically. The window title shows the file that is playing.
 - **Resume** where you stopped in each file, with automatic tidying of old positions.
 - **Audio and subtitle tracks** with delay keys, subtitle files loaded next to the video or added by drop.
 - **Hardware decoding** (NVDEC, VA-API) with a software fallback.
 - **Adaptive layout** from phone width to desktop, fullscreen, always on top (X11), screenshot, rotate and flip.
 - **Opens from everywhere:** command line, file manager, Open With, drag and drop, second start hands over to the
   running window.
-- Packaged as a **Flatpak** and a **.deb**; the window title shows the file that is playing.
+- Packaged as a **Flatpak** and a **.deb**.
 
 ## Table of contents
 
@@ -121,9 +122,9 @@ default); you can change the steps in the preferences.
 ![The playlist panel next to the video](docs/screenshots/playlist.png)
 
 Open the playlist with the Playlist button in the header bar or press `F6` (a key you can change in the preferences);
-the same key closes it again (the tooltip of the button shows the key). The current file is marked. Each row has buttons to move it up or down and to remove it,
-and a click on a row plays it. The panel header has Previous, Next, a repeat button (off, repeat one, repeat all) and a
-shuffle button. When a file ends, the next one starts.
+the same key closes it again (the tooltip of the button shows the key). The current file is marked. Each row has
+buttons to move it up or down and to remove it, and a click on a row plays it. The panel header has Previous, Next, a
+repeat button (off, repeat one, repeat all) and a shuffle button. When a file ends, the next one starts.
 
 - **Reorder by dragging:** drag a row to another place in the list; a line shows where it will land. The playing video
   keeps playing and stays marked, and Next, Previous, repeat and shuffle follow the new order. The buttons on the rows
@@ -132,8 +133,8 @@ shuffle button. When a file ends, the next one starts.
   drop them; other file types are ignored and the playing video keeps playing. Dropping on the video instead plays
   them (see "Starting videos"). A file that is already in the list is added again; there is no duplicate check.
 - **Scroll position:** with a long list the panel stays where it is when you play a row (double click), when you add,
-  move or remove entries and when you hide and show the panel. When the current file changes by itself (the next file starts, Next, Previous) the panel scrolls
-  to it only if it is out of view.
+  move or remove entries and when you hide and show the panel. When the current file changes by itself (the next file
+  starts, Next, Previous) the panel scrolls to it only if it is out of view.
 
 ### Videos of the same folder
 
@@ -193,8 +194,8 @@ Open them with the main menu or `Ctrl+,`. The settings apply at once.
 
 ![The keyboard shortcut page of the preferences](docs/screenshots/shortcuts.png)
 
-The player keys work from every part of the window: when the seek bar, a button or a row of the playlist has the focus,
-the arrows still change the volume or seek, `Space` still pauses and `Enter` still toggles fullscreen. Text fields (for
+The player keys work everywhere except in text fields, menus and dialogs: when the seek bar, a button or a row of the
+playlist has the focus, the arrows still change the volume or seek, `Space` still pauses and `Enter` still toggles fullscreen. Text fields (for
 example a search or rename field), open menus and dialogs keep their own keys. The trade-off: `Space` and `Enter` no
 longer press a button that has the focus, and the arrow keys no longer move the seek slider or the selection in the
 playlist. The mouse works as before for all of these.
@@ -452,15 +453,18 @@ second call waits) and refuses to start while a `--bench-seek` run is active.
 
 The images in `docs/screenshots/` are made by a headless script, never on a desktop. It plays generated test media
 (colour bars with a drawn title and timecode, no real video) in the dark style inside the private mutter session of the
-GUI test harness and writes the PNGs (player, playlist, preferences, shortcuts, phone), cropped to the window and
-optimized with `oxipng` or `pngquant` when installed:
+GUI test harness and writes the PNGs (player, playlist, preferences, shortcuts, phone), cropped to the window. It needs `ffmpeg` and
+Pillow (besides the harness requirements above). The PNGs are optimized with `oxipng` or `pngquant` when installed;
+without them the script reduces them to a 256-colour palette with Pillow.
 
 ```sh
 cargo build --release
 RELEASE=1 tools/gui-test.sh tools/gui-test/screenshots_scenario.py target/screenshots
 ```
 
-The test videos are cached in `~/.cache/blockbuster-screenshot-media`.
+The PNGs are written to `docs/screenshots/` (the environment variable `BB_DOCS_SHOTS` selects another folder); the
+`target/screenshots` folder only receives the harness's own temporary shots. The generated test videos are cached in
+`~/.cache/blockbuster-screenshot-media` and made again when the episode list, the font or the title text changes.
 
 ## Icon
 

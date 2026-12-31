@@ -8,6 +8,7 @@ The PNGs go to docs/screenshots/ (override with BB_DOCS_SHOTS). Dark style, gene
 with the title and a timecode drawn by ffmpeg, no copyrighted video). Images are cropped to the app window and
 optimized with oxipng or pngquant when installed, else quantized to a small palette with Pillow.
 """
+import hashlib
 import os
 import shutil
 import subprocess
@@ -15,14 +16,13 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import bbt  # noqa: E402,F401
 from bbt import App, Session, check, eventually, finish, press, stable_box, status  # noqa: E402
 
 SHOTS = os.environ['BB_SHOTS']
 OUT = os.environ.get('BB_DOCS_SHOTS') or os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'docs',
                                                       'screenshots')
 OUT = os.path.abspath(OUT)
-MEDIA = os.path.expanduser('~/.cache/blockbuster-screenshot-media')
+MEDIA_ROOT = os.path.expanduser('~/.cache/blockbuster-screenshot-media')
 FONT = next((f for f in ('/usr/share/fonts/liberation-sans-fonts/LiberationSans-Bold.ttf',
                          '/usr/share/fonts/liberation/LiberationSans-Bold.ttf',
                          '/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf') if os.path.exists(f)), None)
@@ -33,27 +33,40 @@ DESKTOP = (1280, 720)
 PHONE = (360, 640)
 
 
+def clip_filter(number, title):
+  """The ffmpeg video filter of one clip: colour bars with the series title, the episode title and a timecode."""
+  text = f'Night {SERIES}  -  S01E{number:02d}'
+  font = f'fontfile={FONT}:' if FONT else ''
+  return (f'smptehdbars=size=1280x720:rate=10:duration=120,'
+          f"drawtext={font}text='{text}':fontcolor=white:fontsize=56:box=1:boxcolor=black@0.6:boxborderw=18:"
+          f'x=(w-text_w)/2:y=(h-text_h)/2-40,'
+          f"drawtext={font}text='{title}':fontcolor=white:fontsize=36:box=1:boxcolor=black@0.6:boxborderw=12:"
+          f'x=(w-text_w)/2:y=(h/2)+30,'
+          f"drawtext={font}text='%{{pts\\:hms}}':fontcolor=white:fontsize=28:box=1:boxcolor=black@0.6:boxborderw=8:"
+          f'x=(w-text_w)/2:y=120')
+
+
 def make_media():
-  """Twelve short colour-bar clips named like episodes of a series, all in one folder."""
-  os.makedirs(MEDIA, exist_ok=True)
+  """Twelve short colour-bar clips named like episodes of a series, all in one folder. The folder name carries a hash of
+  everything that shapes the clips (episodes, font, texts), so a change makes them again and old folders are removed."""
+  filters = [clip_filter(number, title) for number, title in enumerate(EPISODES, 1)]
+  stamp = hashlib.sha1('\n'.join([SERIES, *filters]).encode()).hexdigest()[:10]
+  folder = os.path.join(MEDIA_ROOT, stamp)
+  os.makedirs(folder, exist_ok=True)
+  for old in os.listdir(MEDIA_ROOT):
+    if old != stamp:
+      shutil.rmtree(os.path.join(MEDIA_ROOT, old), ignore_errors=True)
   files = []
-  for number, title in enumerate(EPISODES, 1):
-    path = os.path.join(MEDIA, f'{SERIES} S01E{number:02d}.mkv')
+  for number, video in enumerate(filters, 1):
+    path = os.path.join(folder, f'{SERIES} S01E{number:02d}.mkv')
     files.append(path)
     if os.path.exists(path):
       continue
-    text = f'Night {SERIES}  -  S01E{number:02d}'
-    font = f'fontfile={FONT}:' if FONT else ''
-    video = (f'smptehdbars=size=1280x720:rate=10:duration=120,'
-             f"drawtext={font}text='{text}':fontcolor=white:fontsize=56:box=1:boxcolor=black@0.6:boxborderw=18:"
-             f'x=(w-text_w)/2:y=(h-text_h)/2-40,'
-             f"drawtext={font}text='{title}':fontcolor=white:fontsize=36:box=1:boxcolor=black@0.6:boxborderw=12:"
-             f'x=(w-text_w)/2:y=(h/2)+30,'
-             f"drawtext={font}text='%{{pts\\:hms}}':fontcolor=white:fontsize=28:box=1:boxcolor=black@0.6:boxborderw=8:"
-             f'x=(w-text_w)/2:y=120')
+    part = path + '.part.mkv'
     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'lavfi', '-i', video, '-f', 'lavfi', '-i',
                     'sine=f=330:d=120', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '32', '-g', '10',
-                    '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '48k', '-shortest', path], check=True)
+                    '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '48k', '-shortest', part], check=True)
+    os.rename(part, path)
   return files
 
 
@@ -72,6 +85,8 @@ def optimize(path):
 def save(s, name, box, width):
   """Crops the window out of the monitor, scales it to `width` px and writes docs/screenshots/<name>.png."""
   from PIL import Image
+  s.move(20, 20)  # park the pointer outside the window (the monitor is 1920x1080, the windows are centered)
+  time.sleep(0.3)
   image = s.image().crop((box[0], box[1], box[2] + 1, box[3] + 1))
   if image.width != width:
     image = image.resize((width, round(image.height * width / image.width)), Image.LANCZOS)
@@ -105,6 +120,7 @@ def seek_to(s, box):
 
 
 def playlist_toggle(s, box):
+  # A click on the header button. After the player branch (FR-19) is merged, `s.key('F6')` can replace it.
   s.click(box[2] - 177, box[1] + 24)  # the playlist button in the header bar
   time.sleep(0.8)
 
@@ -141,7 +157,8 @@ def desktop_shots(s, files):
 
 
 def shortcuts_page(s, box):
-  """Switches the preferences dialog to its second page: the "Keyboard shortcuts" tab of the dialog's header."""
+  """Switches the preferences dialog to its second page: the "Keyboard shortcuts" tab of the dialog's header.
+  (bbt.open_prefs has these offsets for a 1000x640 window only, so the tab of the 1280x720 window is clicked here.)"""
   s.click(box[0] + 729, box[1] + 42)
   time.sleep(1.0)
   s.move(box[0] + 20, box[1] + 360)  # the pointer off the tabs
@@ -164,9 +181,11 @@ def phone_shot(s, files):
     app.stop()
 
 
-s = Session(SHOTS)
-files = make_media()
-desktop_shots(s, files)
-phone_shot(s, files)
-s.close()
+session = Session(SHOTS)
+try:
+  media = make_media()
+  desktop_shots(session, media)
+  phone_shot(session, media)
+finally:
+  session.close()
 finish()
