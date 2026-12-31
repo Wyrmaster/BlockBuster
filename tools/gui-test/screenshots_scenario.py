@@ -31,6 +31,7 @@ EPISODES = ['The Arrival', 'Salt and Rope', 'Low Tide', 'The Lighthouse Keeper',
             'Storm Warning', 'The Long Way Round', 'Anchor', 'Harvest Moon', 'What the Sea Keeps', 'Last Light']
 DESKTOP = (1280, 720)
 PHONE = (360, 640)
+SHORTCUTS_SCROLL = 30  # wheel steps on the shortcuts page
 
 
 def clip_filter(number, title):
@@ -119,9 +120,8 @@ def seek_to(s, box):
   time.sleep(0.8)
 
 
-def playlist_toggle(s, box):
-  # A click on the header button. After the player branch (FR-19) is merged, `s.key('F6')` can replace it.
-  s.click(box[2] - 177, box[1] + 24)  # the playlist button in the header bar
+def playlist_toggle(s):
+  s.key('F6')  # the key of "Show or hide playlist" (FR-19)
   time.sleep(0.8)
 
 
@@ -140,10 +140,10 @@ def desktop_shots(s, files):
     show_controls(s, box)
     save(s, 'player', box, DESKTOP[0])
 
-    playlist_toggle(s, box)
+    playlist_toggle(s)
     show_controls(s, box)
     save(s, 'playlist', box, DESKTOP[0])
-    playlist_toggle(s, box)
+    playlist_toggle(s)
 
     show_controls(s, box)
     press(s, 'Control_L', 'comma')  # preferences
@@ -161,7 +161,9 @@ def shortcuts_page(s, box):
   (bbt.open_prefs has these offsets for a 1000x640 window only, so the tab of the 1280x720 window is clicked here.)"""
   s.click(box[0] + 729, box[1] + 42)
   time.sleep(1.0)
-  s.move(box[0] + 20, box[1] + 360)  # the pointer off the tabs
+  s.move(box[0] + 640, box[1] + 360)
+  s.wheel(SHORTCUTS_SCROLL)  # down to the group with the playlist keys, so the F6 row is in the picture
+  time.sleep(0.8)
 
 
 def phone_shot(s, files):

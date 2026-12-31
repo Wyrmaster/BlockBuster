@@ -16,7 +16,8 @@ License: [MIT](LICENSE), copyright 2026 Stefan Pichler.
 
 ## Features
 
-- **Instant, exact seeking** by key, seek bar click or drag and mouse wheel, with a preview of the frame under the mouse.
+- **Instant, exact seeking** by key, seek bar click or drag and mouse wheel, with a preview of the frame under the
+  mouse.
 - **Keys for everything**, all of them rebindable; the player keys work everywhere except in text fields, menus and
   dialogs.
 - **Playlist** with drag and drop (reorder, drop files and folders), repeat, shuffle and the other videos of the folder
@@ -105,7 +106,8 @@ The header bar has the **Playlist** button and the main menu (open, preferences,
 the name of the file that is playing, without its extension and without the folder, followed by "BlockBuster"
 (`Episode 1 — BlockBuster`), so you can see what runs when the window is in the background or in the task list. It
 changes when another file starts. While no video is current it is just "BlockBuster". A right click on the picture
-opens a menu with open, tracks, speed, aspect ratio, rotate, flip, always on top and screenshot.
+opens a menu with open, tracks, speed, aspect ratio, rotate, flip, show or hide the playlist, always on top and
+screenshot.
 
 With the mouse: a single click on the picture pauses or plays, a double click toggles fullscreen, the wheel changes the
 volume, and dragging the picture moves the window. In fullscreen the pointer and the controls hide after 3 seconds.
@@ -122,16 +124,18 @@ default); you can change the steps in the preferences.
 ![The playlist panel next to the video](docs/screenshots/playlist.png)
 
 Open the playlist with the Playlist button in the header bar or press `F6` (a key you can change in the preferences);
-the same key closes it again (the tooltip of the button shows the key). The current file is marked. Each row has
+the same key closes it again. The key works from every focus, the tooltip of the button shows it, and the right-click
+menu on the picture has the entry "Show or Hide Playlist". The current file is marked. Each row has
 buttons to move it up or down and to remove it, and a click on a row plays it. The panel header has Previous, Next, a
 repeat button (off, repeat one, repeat all) and a shuffle button. When a file ends, the next one starts.
 
 - **Reorder by dragging:** drag a row to another place in the list; a line shows where it will land. The playing video
-  keeps playing and stays marked, and Next, Previous, repeat and shuffle follow the new order. The buttons on the rows
-  still work.
+  keeps playing and stays marked, and Next, Previous, repeat and shuffle follow the new order. Dragging near the top
+  or bottom edge of a long list scrolls it. The buttons on the rows still work.
 - **Drop from the file manager:** drop video files or folders on the playlist panel and they are added where you
   drop them; other file types are ignored and the playing video keeps playing. Dropping on the video instead plays
-  them (see "Starting videos"). A file that is already in the list is added again; there is no duplicate check.
+  them (see "Starting videos"). If the playlist is empty, the dropped files start playing, without queuing the other
+  files of their folder. A file that is already in the list is added again; there is no duplicate check.
 - **Scroll position:** with a long list the panel stays where it is when you play a row (double click), when you add,
   move or remove entries and when you hide and show the panel. When the current file changes by itself (the next file
   starts, Next, Previous) the panel scrolls to it only if it is out of view.
@@ -195,10 +199,10 @@ Open them with the main menu or `Ctrl+,`. The settings apply at once.
 ![The keyboard shortcut page of the preferences](docs/screenshots/shortcuts.png)
 
 The player keys work everywhere except in text fields, menus and dialogs: when the seek bar, a button or a row of the
-playlist has the focus, the arrows still change the volume or seek, `Space` still pauses and `Enter` still toggles fullscreen. Text fields (for
-example a search or rename field), open menus and dialogs keep their own keys. The trade-off: `Space` and `Enter` no
-longer press a button that has the focus, and the arrow keys no longer move the seek slider or the selection in the
-playlist. The mouse works as before for all of these.
+playlist has the focus, the arrows still change the volume or seek, `Space` still pauses and `Enter` still toggles
+fullscreen. Text fields (for example a search or rename field), open menus and dialogs keep their own keys. The
+trade-off: `Space` and `Enter` no longer press a button that has the focus, and the arrow keys no longer move the seek
+slider or the selection in the playlist. The mouse works as before for all of these.
 
 These are the default keys. The keys `A` (next aspect ratio), `R` (rotate), `S` (screenshot) and `T` (always on top)
 are fixed and cannot be changed. The screenshot is saved as a PNG in the Pictures folder.
@@ -452,10 +456,10 @@ second call waits) and refuses to start while a `--bench-seek` run is active.
 ### Screenshots
 
 The images in `docs/screenshots/` are made by a headless script, never on a desktop. It plays generated test media
-(colour bars with a drawn title and timecode, no real video) in the dark style inside the private mutter session of the
-GUI test harness and writes the PNGs (player, playlist, preferences, shortcuts, phone), cropped to the window. It needs `ffmpeg` and
-Pillow (besides the harness requirements above). The PNGs are optimized with `oxipng` or `pngquant` when installed;
-without them the script reduces them to a 256-colour palette with Pillow.
+(colour bars with a drawn title and timecode, no real video) in the dark style inside the private mutter session of
+the GUI test harness and writes the PNGs (player, playlist, preferences, shortcuts, phone), cropped to the window. It
+needs `ffmpeg` and Pillow (besides the harness requirements above). The PNGs are optimized with `oxipng` or `pngquant`
+when installed; without them the script reduces them to a 256-colour palette with Pillow.
 
 ```sh
 cargo build --release
