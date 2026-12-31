@@ -1,14 +1,63 @@
 # BlockBuster
 
-A video player for Linux with instant seeking, built with GTK 4, libadwaita and mpv.
+A video player for Linux with instant, exact seeking, built with GTK 4, libadwaita and mpv.
+
+![BlockBuster playing a video with the control bar](docs/screenshots/player.png)
+
+BlockBuster is a native GNOME video player for people who jump around in videos a lot. Press an arrow key, click the
+seek bar or drag it, and the picture at the new position is there at once, on the exact time and not on the nearest
+keyframe. That is the reason it exists: the video players on Fedora wait about a second after a jump, and BlockBuster
+does not. It looks like the other libadwaita apps (light and dark style follow the system) and is keyboard driven like
+PotPlayer.
 
 Author: Stefan Pichler
 
 License: [MIT](LICENSE), copyright 2026 Stefan Pichler.
 
+## Features
+
+- **Instant, exact seeking** by key, seek bar click or drag and mouse wheel, with a preview of the frame under the mouse.
+- **Keys for everything**, all of them rebindable, and the player keys work from every part of the window.
+- **Playlist** with drag and drop (reorder, drop files and folders), repeat, shuffle and the other videos of the folder
+  queued automatically.
+- **Resume** where you stopped in each file, with automatic tidying of old positions.
+- **Audio and subtitle tracks** with delay keys, subtitle files loaded next to the video or added by drop.
+- **Hardware decoding** (NVDEC, VA-API) with a software fallback.
+- **Adaptive layout** from phone width to desktop, fullscreen, always on top (X11), screenshot, rotate and flip.
+- **Opens from everywhere:** command line, file manager, Open With, drag and drop, second start hands over to the
+  running window.
+- Packaged as a **Flatpak** and a **.deb**; the window title shows the file that is playing.
+
+## Table of contents
+
+- [Manual](#manual)
+  - [Starting videos](#starting-videos)
+  - [Default app for videos](#default-app-for-videos)
+  - [Control bar](#control-bar)
+  - [Seek bar and preview](#seek-bar-and-preview)
+  - [Playlist](#playlist)
+  - [Videos of the same folder](#videos-of-the-same-folder)
+  - [Tracks and subtitles](#tracks-and-subtitles)
+  - [Resume](#resume)
+  - [Preferences](#preferences)
+  - [Keyboard shortcuts](#keyboard-shortcuts)
+  - [Hardware decoding](#hardware-decoding)
+  - [Known limits](#known-limits)
+- [Building and running](#building-and-running)
+- [Flatpak](#flatpak)
+- [Fedora](#fedora)
+- [Debian and Ubuntu](#debian-and-ubuntu)
+- [Development](#development)
+  - [Seek benchmark](#seek-benchmark)
+  - [GUI test harness (development only)](#gui-test-harness-development-only)
+  - [Screenshots](#screenshots)
+- [Icon](#icon)
+
 ## Manual
 
 ### Starting videos
+
+BlockBuster plays a single file, several files or a whole folder. Any of these ways works:
 
 - **Command line:** `blockbuster video.mkv`, `blockbuster a.mkv b.mkv` or `blockbuster ~/Videos/Series`. Several files
   or a folder become the playlist (a folder adds its media files, in natural order, without subfolders). With the
@@ -46,9 +95,15 @@ It shows again when you move the mouse or press a key. From left to right:
 - the **tracks** button (see below),
 - the **volume** slider (0 to 130 %, 100 % is the original level).
 
-In a narrow window, Back, Forward and Stop move into the header menu.
+In a narrow window, Back, Forward and Stop move into the header menu. BlockBuster follows the window width, so on a
+phone-sized window or a narrow tile the controls and the header shrink to what fits:
 
-The header bar has the **Playlist** button and the main menu (open, preferences, About). A right click on the picture
+![The phone-width layout](docs/screenshots/phone.png)
+
+The header bar has the **Playlist** button and the main menu (open, preferences, About). The title in the header bar is
+the name of the file that is playing, without its extension and without the folder, followed by "BlockBuster"
+(`Episode 1 — BlockBuster`), so you can see what runs when the window is in the background or in the task list. It
+changes when another file starts. While no video is current it is just "BlockBuster". A right click on the picture
 opens a menu with open, tracks, speed, aspect ratio, rotate, flip, always on top and screenshot.
 
 With the mouse: a single click on the picture pauses or plays, a double click toggles fullscreen, the wheel changes the
@@ -63,9 +118,22 @@ default); you can change the steps in the preferences.
 
 ### Playlist
 
-Open the playlist with the Playlist button in the header bar. The current file is marked. Each row has buttons to move it
-up or down and to remove it, and a click on a row plays it. The panel header has Previous, Next, a repeat button (off,
-repeat one, repeat all) and a shuffle button. When a file ends, the next one starts.
+![The playlist panel next to the video](docs/screenshots/playlist.png)
+
+Open the playlist with the Playlist button in the header bar or press `F6` (a key you can change in the preferences);
+the same key closes it again (the tooltip of the button shows the key). The current file is marked. Each row has buttons to move it up or down and to remove it,
+and a click on a row plays it. The panel header has Previous, Next, a repeat button (off, repeat one, repeat all) and a
+shuffle button. When a file ends, the next one starts.
+
+- **Reorder by dragging:** drag a row to another place in the list; a line shows where it will land. The playing video
+  keeps playing and stays marked, and Next, Previous, repeat and shuffle follow the new order. The buttons on the rows
+  still work.
+- **Drop from the file manager:** drop video files or folders on the playlist panel and they are added where you
+  drop them; other file types are ignored and the playing video keeps playing. Dropping on the video instead plays
+  them (see "Starting videos"). A file that is already in the list is added again; there is no duplicate check.
+- **Scroll position:** with a long list the panel stays where it is when you play a row (double click), when you add,
+  move or remove entries and when you hide and show the panel. When the current file changes by itself (the next file starts, Next, Previous) the panel scrolls
+  to it only if it is out of view.
 
 ### Videos of the same folder
 
@@ -103,6 +171,8 @@ P %" next to the Resume switch.
 
 ### Preferences
 
+![The preferences dialog](docs/screenshots/preferences.png)
+
 Open them with the main menu or `Ctrl+,`. The settings apply at once.
 
 - **Seek steps:** the small, medium and large step, 1 second to 10 minutes.
@@ -120,6 +190,14 @@ Open them with the main menu or `Ctrl+,`. The settings apply at once.
   current keys.
 
 ### Keyboard shortcuts
+
+![The keyboard shortcut page of the preferences](docs/screenshots/shortcuts.png)
+
+The player keys work from every part of the window: when the seek bar, a button or a row of the playlist has the focus,
+the arrows still change the volume or seek, `Space` still pauses and `Enter` still toggles fullscreen. Text fields (for
+example a search or rename field), open menus and dialogs keep their own keys. The trade-off: `Space` and `Enter` no
+longer press a button that has the focus, and the arrow keys no longer move the seek slider or the selection in the
+playlist. The mouse works as before for all of these.
 
 These are the default keys. The keys `A` (next aspect ratio), `R` (rotate), `S` (screenshot) and `T` (always on top)
 are fixed and cannot be changed. The screenshot is saved as a PNG in the Pictures folder.
@@ -160,6 +238,7 @@ are fixed and cannot be changed. The screenshot is saved as a PNG in the Picture
 | Window | Preferences | `Ctrl+,` |
 | Playlist | Next in playlist | `N` |
 | Playlist | Previous in playlist | `P` |
+| Playlist | Show or hide playlist | `F6` |
 | Playback | Stop | `Shift+Space` |
 <!-- keys:end -->
 
@@ -368,6 +447,20 @@ tools/gui-test.sh my.py out # own scenario (uses tools/gui-test/harness.py: Sess
 Needs `mutter`, `pipewire`, `wireplumber`, `gst-launch-1.0` with the PipeWire plugin, `ffmpeg`, and Python 3 with PyGObject
 and Pillow. It starts its own PipeWire and WirePlumber in a private runtime directory, runs one session at a time (a
 second call waits) and refuses to start while a `--bench-seek` run is active.
+
+### Screenshots
+
+The images in `docs/screenshots/` are made by a headless script, never on a desktop. It plays generated test media
+(colour bars with a drawn title and timecode, no real video) in the dark style inside the private mutter session of the
+GUI test harness and writes the PNGs (player, playlist, preferences, shortcuts, phone), cropped to the window and
+optimized with `oxipng` or `pngquant` when installed:
+
+```sh
+cargo build --release
+RELEASE=1 tools/gui-test.sh tools/gui-test/screenshots_scenario.py target/screenshots
+```
+
+The test videos are cached in `~/.cache/blockbuster-screenshot-media`.
 
 ## Icon
 
